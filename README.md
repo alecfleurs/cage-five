@@ -1,0 +1,12 @@
+# Cage Five
+
+5v5 arcade 3D football for Android phones. Play it at https://alecfleurs.github.io/cage-five/ and use Install to add it to the home screen.
+
+Walled court, one thumb stick, three buttons, three difficulty levels. All teams are invented. No ads, no tracking, works offline.
+
+- `src/sim.js` match logic, no graphics; `src/game.js` 3D view, input, sound, menus
+- `npm run dev`, `npm test`, `npm run build`
+- `npm run bench` plays 40 matches per level with a scripted casual player and prints goals and shot conversion
+- Release: change `src/version.js` and `package.json`, then push to `main`
+
+Idea by Aleksandar Cvetković. Built together by him and Claude (Anthropic).

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cage Five</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1430">
+<meta name="description" content="Cage Five: 5v5 arcade 3D football for your phone.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<style>
+:root{color-scheme:dark;--ink:#fff7ea;--night:#1b1430;--us:#ff5a3c;--them:#ffd23f;--sat:env(safe-area-inset-top,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:600 18px/1.3 "Barlow Condensed","Arial Narrow",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;--l:max(var(--sal),14px);--r:max(var(--sar),14px);--t:max(var(--sat),10px);--b:max(var(--sab),12px)}
+#stage.turn{--l:max(var(--sat),14px);--r:max(var(--sab),14px);--t:max(var(--sar),10px);--b:max(var(--sal),12px)}
+canvas{display:block}
+#gl{position:absolute;inset:0}
+.hide{display:none!important}
+#hud{position:absolute;inset:0;pointer-events:none}
+#score{position:absolute;top:var(--t);left:50%;transform:translateX(-50%);display:flex;align-items:center;background:var(--night);border-radius:6px;overflow:hidden;font-size:20px;line-height:34px;white-space:nowrap}
+#score span{padding:0 11px}#score .a{background:var(--us);color:#2a0a04}#score .b{background:var(--them);color:#2f2300}
+#score b{font-weight:800;font-size:24px;padding:0 12px;font-variant-numeric:tabular-nums}
+#clock{font-variant-numeric:tabular-nums;min-width:58px;text-align:center}
+#radar{position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);opacity:.8}
+#pause{position:absolute;top:var(--t);right:var(--r);width:44px;height:44px;border:0;border-radius:8px;background:rgba(27,20,48,.7);pointer-events:auto;display:grid;place-items:center}
+#pause i{width:14px;height:16px;border:solid var(--ink);border-width:0 4px}
+#msg{position:absolute;top:26%;left:0;right:0;text-align:center;font-weight:800;font-size:76px;line-height:1;text-shadow:0 4px 0 var(--night);opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s}
+#msg.on{opacity:1;transform:none}
+#msg.sm{top:calc(var(--t) + 42px);font-size:28px;text-shadow:0 2px 0 var(--night)}
+#msg small{display:block;font-size:24px;font-weight:600;margin-top:8px;text-shadow:0 2px 0 var(--night)}
+.pad{position:absolute;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--ink);border:3px solid rgba(255,247,234,.65);background:rgba(27,20,48,.42)}
+.pad.on{background:rgba(255,247,234,.45)}
+#bS{width:88px;height:88px;right:calc(var(--r) + 6px);bottom:calc(var(--b) + 62px);font-size:21px;border-color:var(--us)}
+#bP{width:80px;height:80px;right:calc(var(--r) + 100px);bottom:calc(var(--b) + 6px);font-size:20px}
+#bR{width:68px;height:68px;right:calc(var(--r) + 104px);bottom:calc(var(--b) + 102px);font-size:17px;border-color:rgba(255,247,234,.4)}
+#base,#knob{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
+#base{width:116px;height:116px;border:3px solid rgba(255,247,234,.4);background:rgba(27,20,48,.25)}
+#knob{width:52px;height:52px;background:rgba(255,247,234,.75)}
+.sheet{position:absolute;inset:0;overflow:auto;touch-action:pan-y;padding:var(--t) var(--r) var(--b) calc(var(--l) + 16px);background:linear-gradient(90deg,rgba(27,20,48,.96) 0 330px,rgba(27,20,48,0) 620px);display:flex;flex-direction:column;justify-content:safe center;align-items:flex-start;gap:12px}
+h1{margin:0;font-size:52px;line-height:.95;font-weight:800}
+.row{display:flex;gap:6px;align-items:center}
+.row label{width:76px;color:#cfc4dc}
+button.o,button.go{font:inherit;color:var(--ink);background:#3a2e5c;border:0;border-radius:6px;min-height:44px;padding:0 15px;cursor:pointer}
+button.o[aria-pressed=true]{background:var(--ink);color:var(--night)}
+button.go{background:var(--us);color:#2a0a04;font-weight:800;font-size:23px;padding:0 24px}
+button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
+#stats{border-spacing:0;font-size:18px}#stats td{padding:1px 14px 1px 0}#stats td+td{min-width:62px;font-variant-numeric:tabular-nums}
+.sheet p{margin:0;max-width:300px}
+#help{gap:8px;background:rgba(27,20,48,.96)}#help p{max-width:560px}@media (pointer:coarse){.kb{display:none}}#help b{color:var(--them)}
+@media (prefers-reduced-motion:reduce){#msg{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="hud" class="hide">
+    <div id="score"><span class="a">Kites</span><b id="sc">0 - 0</b><span class="b">Owls</span><span id="clock">3:00</span></div>
+    <button id="pause" aria-label="Pause"><i></i></button>
+    <div id="msg"></div>
+    <canvas id="radar" width="264" height="168" style="width:132px;height:84px"></canvas>
+    <div id="touch"><div id="base"></div><div id="knob"></div>
+      <div class="pad" id="bR">Sprint</div><div class="pad" id="bP">Pass</div><div class="pad" id="bS">Shoot</div></div>
+  </div>
+  <div class="sheet" id="menu">
+    <h1>Cage Five</h1>
+    <div class="row" data-k="level"><label>Level</label><button class="o" data-v="0">Easy</button><button class="o" data-v="1">Normal</button><button class="o" data-v="2">Hard</button></div>
+    <div class="row" data-k="mins"><label>Minutes</label><button class="o" data-v="2">2</button><button class="o" data-v="3">3</button><button class="o" data-v="5">5</button></div>
+    <div class="row" data-k="mute"><label>Sound</label><button class="o" data-v="0">On</button><button class="o" data-v="1">Off</button></div>
+    <div class="row"><button class="go" id="play">Kick off</button><button class="o" id="how">Controls</button><button class="o hide" id="install">Install</button></div>
+    <p id="ver"></p>
+    <p id="load">Loading the 3D engine…</p>
+  </div>
+  <div class="sheet hide" id="paused"><h1>Paused</h1><div class="row"><button class="go" id="resume">Resume</button><button class="o" id="quit">Quit match</button></div></div>
+  <div class="sheet hide" id="over"><h1 id="res"></h1><table id="stats"></table><div class="row"><button class="go" id="again">Play again</button><button class="o" id="back">Menu</button></div></div>
+  <div class="sheet hide" id="help">
+    <p><b>Move:</b> drag anywhere on the left half. <b>Sprint:</b> hold it; the bar over your player is stamina.</p>
+    <p><b>Pass:</b> tap for a pass to feet in the direction you push. Hold a moment for a through ball ahead of the runner.</p>
+    <p><b>Shoot:</b> hold for power, release to shoot. Push up or down to pick a corner. Too much power goes over.</p>
+    <p><b>Without the ball:</b> Pass becomes Switch player, Shoot becomes Tackle. Running into the ball can also win it; a missed tackle leaves you on the floor.</p>
+    <p><b>Rules:</b> the ball bounces off the walls, so there are no throw-ins or corners. No fouls yet.</p>
+    <p class="kb"><b>Keyboard:</b> arrows or WASD, J pass, K shoot, Shift sprint, P pause.</p>
+    <div class="row"><button class="go" id="helpok">Got it</button></div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
