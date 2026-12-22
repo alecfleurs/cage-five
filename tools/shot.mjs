@@ -1,19 +1,14 @@
-import { createRequire } from 'module'; import http from 'http'; import fs from 'fs';
-const { chromium } = createRequire('/usr/local/lib/node_modules/x')(process.env.PW);
-const srv = http.createServer((q,r)=>{ const u=q.url.split('?')[0], f='site'+(u==='/'?'/index.html':u); if(!fs.existsSync(f)){r.writeHead(404);return r.end();} r.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':'text/html'}); r.end(fs.readFileSync(f)); }).listen(4180);
-const br = await chromium.launch({ executablePath:'/usr/bin/google-chrome', args:['--no-proxy-server','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
-const go = async (w,h,name) => { const p = await br.newPage({ viewport:{width:w,height:h}, hasTouch:true, isMobile:true });
-  p.on('pageerror',e=>console.log('ERR',e.message)); p.on('console',m=>m.type()==='error'&&console.log('console',m.text()));
-  await p.route('**/*', r=>{ const u=r.request().url(); if(u.includes('three.module.js')) return r.fulfill({contentType:'text/javascript',body:fs.readFileSync('node_modules/three/build/three.module.js')}); if(u.includes('localhost')) return r.continue(); return r.abort(); });
-  await p.goto('http://localhost:4180/'); await p.waitForFunction('window.__c5'); await p.evaluate(()=>{__c5.stop=true}); return p; };
-const adv = (p,n,js='') => p.evaluate(([n,js])=>{ const f=new Function('M','i',js+';return i'); for(let k=0;k<n;k++){ const M=__c5.M; M.step(1/60,f(M,__c5.input())); __c5.events(); } for(let k=0;k<40;k++) window.__n=k; __c5.hud(true); for(let k=0;k<12;k++) __c5.draw(.05,1); },[n,js]);
-const p = await go(915,412); await adv(p,400); await p.screenshot({path:'s1.png'});
-await p.tap('#play'); await p.screenshot({path:'s2.png'}); await p.tap('#helpok'); console.log('state',await p.evaluate('__c5.state')); await adv(p,200,'i.x=1;i.sprint=true'); await p.screenshot({path:'s3.png'});
-// real multi-touch: stick + shoot
-const c = await p.context().newCDPSession(p); const T=(type,pts)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:pts});
-await T('touchStart',[{x:120,y:300,id:1}]); await T('touchMove',[{x:165,y:300,id:1}]); await T('touchStart',[{x:165,y:300,id:1},{x:850,y:300,id:2}]);
-console.log('input',JSON.stringify(await p.evaluate('__c5.input()'))); await T('touchEnd',[{x:165,y:300,id:1}]); console.log('after lift',JSON.stringify(await p.evaluate('__c5.input()'))); await T('touchEnd',[]); console.log('rest',JSON.stringify(await p.evaluate('__c5.input()')));
-await p.evaluate(()=>{ const M=__c5.M; M.phase='play'; const q=M.P[4]; q.x=14;q.z=2;q.px=14;q.pz=2; M.b.x=14.6;M.b.z=2; M.gain(q); M.shoot(q,.6,-.8,0); }); await adv(p,24); await p.screenshot({path:'s4.png'});
-await p.evaluate(()=>{ const M=__c5.M; M.phase='play'; M.P[5].z=-2; M.P[5].cd=9; const q=M.P[4]; q.x=15;q.z=1;q.cd=0; M.b.x=15.6;M.b.z=1;M.b.y=.13; M.gain(q); M.shoot(q,.6,.9,0); }); await adv(p,75); console.log('score',await p.evaluate('__c5.M.score+" "+__c5.M.phase')); await p.screenshot({path:'s5.png'}); await adv(p,260); console.log('restart',await p.evaluate('__c5.M.phase+" owner team "+__c5.M.owner?.team'));
-await p.evaluate(()=>{__c5.stop=false}); await p.waitForTimeout(2500); console.log('live time',await p.evaluate('__c5.M.time')); await p.tap('#pause'); console.log(await p.evaluate('__c5.state')); await p.tap('#quit'); console.log(await p.evaluate('__c5.state'));
-await br.close(); srv.close();
+// Screens of the built game: npm run build, then PW=<path to playwright> node tools/shot.mjs <output folder>
+import { createRequire } from 'module'; import { preview } from 'vite'; const { chromium } = createRequire('/x')(process.env.PW), out = process.argv[2] || '.';
+const srv = await preview({ preview: { port: 4175 } }), br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-proxy-server', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await br.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true }); p.on('pageerror', e => console.log('ERR', e.message));
+await p.goto('http://localhost:4175/'); await p.waitForFunction('window.__c5'); await p.evaluate(() => { __c5.stop = true; });
+const snap = n => p.screenshot({ path: `${out}/${n}.png` }), adv = (n, js = '') => p.evaluate(([n, js]) => { const f = new Function('M', 'i', js + ';return i'); for (let k = 0; k < n; k++) { const M = __c5.M; M.step(1 / 60, f(M, { x: 0, z: 0 })); __c5.record(); __c5.events(); } __c5.hud(true); for (let k = 0; k < 14; k++) __c5.draw(.05, 1); }, [n, js]);
+await adv(300); await snap('1menu'); await p.tap('#how'); await snap('2help'); await p.tap('#helpok'); await p.tap('#play'); await adv(420, 'i.x=.4'); await p.tap('#sty'); await snap('3play');
+await p.evaluate(() => { const M = __c5.M; M.phase = 'play'; M.pen = null; M.P[5].z = 2; const q = M.P[4]; q.x = 9; q.z = 3; q.cd = q.down = 0; M.b.x = 9.6; M.b.z = 3; M.b.y = .13; M.P.forEach(o => { if (o.team && o.role) o.x = -5; }); M.gain(q); }); await adv(70, 'i.x=1;i.z=-.1'); await p.evaluate(() => { const M = __c5.M; if (M.owner) M.shoot(M.owner, .5, -.9, 0); }); await adv(60); console.log('phase', await p.evaluate('__c5.M.phase'));
+await p.evaluate(() => { __c5.celebrate = 1; for (let k = 0; k < 20; k++) __c5.draw(.05, 1); }); await snap('4hero');
+for (const c of [0, 1, 2]) { await p.evaluate(c => { __c5.replayGoal(); __c5.rp.cam = c; let k = 0; while (__c5.rp && __c5.rp.t < __c5.rp.clip.goal - 14 && k++ < 900) __c5.runReplay(1 / 30); }, c); await snap('5replay' + c); await p.evaluate(() => { __c5.rp.skip = true; __c5.runReplay(.01); }); }
+await p.evaluate(() => { const M = __c5.M; M.time = 60; M.phase = 'play'; M.fouled = M.P[3]; M.startPen(0, false); __c5.events(); }); await adv(50, 'i.x=.8;i.shoot=true'); await snap('6pen');
+await p.evaluate(() => __c5.start(true)); await adv(30); await p.evaluate(() => { const M = __c5.M; M.so.kicks = [[1, 0, 1], [1, 1]]; M.startPen(1, true); __c5.events(); }); await adv(230, 'if(M.pen&&M.pen.st!=="aim")i.x=.9;if(M.pen&&M.pen.st==="fly"&&M.pen.t>.2){M.step=()=>{}}'); await snap('7keeper');
+await p.evaluate(() => { const M = __c5.M; delete M.step; M.time = 180; M.score = [2, 2]; M.so.win = 0; M.phase = 'over'; __c5.over(); }); await snap('8over'); await p.tap('#back'); 
+await p.evaluate(() => { __c5.stop = false; }); await p.tap('#shootout'); await p.waitForTimeout(3000); console.log('live', await p.evaluate('__c5.state+" "+__c5.M.phase+" "+(__c5.M.pen||{}).st')); await br.close(); srv.httpServer.close();

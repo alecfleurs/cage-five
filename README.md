@@ -10,3 +10,6 @@ Walled court, one thumb stick, three buttons, three difficulty levels. All teams
 - Release: change `src/version.js` and `package.json`, then push to `main`
 
 Idea by Aleksandar Cvetković. Built together by him and Claude (Anthropic).
+
+Version 0.3.0: teammates open up for passes, three styles of play, fouls, penalties and shootouts, goal replays, camera zoom.
+`node tools/open.mjs` measures how often a teammate is free.
