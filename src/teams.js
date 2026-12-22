@@ -1,0 +1,27 @@
+// All teams and players are invented. str -1..1 nudges how hard a team is, style is how it likes to play (see STYLES in sim.js).
+export const SHIRTS = ['#ff5a3c', '#ffd23f', '#2f6bff', '#ffffff', '#c2185b', '#7a3cff', '#1b1b22', '#ff9e2c', '#19b5c9', '#8a1c2b'];
+export const SHORTS = ['#ffffff', '#1b1b22', '#2b2350', '#ff5a3c', '#ffd23f', '#2f6bff', '#8a1c2b', '#7a3cff'];
+export const ROLES = ['Keeper', 'Back', 'Left', 'Right', 'Striker'];
+export const DEFAULT = { name: 'Kites', shirt: '#ff5a3c', shorts: '#ffffff', names: ['Vuk', 'Marko', 'Luka', 'Stefan', 'Nikola'] };
+export const RIVALS = [null,
+  { name: 'Storks',  shirt: '#ffffff', alt: '#ff9e2c', shorts: '#8a1c2b', str: -1,  style: 0, names: ['Bram', 'Joost', 'Daan', 'Pim', 'Sietse'] },
+  { name: 'Otters',  shirt: '#19b5c9', alt: '#ffffff', shorts: '#1b1b22', str: -.7, style: 1, names: ['Eoin', 'Callum', 'Rory', 'Finn', 'Dara'] },
+  { name: 'Herons',  shirt: '#c2185b', alt: '#ffffff', shorts: '#ffffff', str: -.3, style: 2, names: ['Paulo', 'Rui', 'Tiago', 'Nuno', 'Davi'] },
+  { name: 'Owls',    shirt: '#ffd23f', alt: '#7a3cff', shorts: '#2b2350', str: 0,   style: 1, names: ['Otto', 'Emil', 'Jonas', 'Felix', 'Kurt'] },
+  { name: 'Anvils',  shirt: '#1b1b22', alt: '#ffd23f', shorts: '#ff9e2c', str: .3,  style: 0, names: ['Gunnar', 'Sven', 'Leif', 'Axel', 'Nils'] },
+  { name: 'Lynxes',  shirt: '#7a3cff', alt: '#ffffff', shorts: '#ffd23f', str: .6,  style: 2, names: ['Mateo', 'Hugo', 'Iker', 'Pablo', 'Leo'] },
+  { name: 'Comets',  shirt: '#2f6bff', alt: '#ffffff', shorts: '#ffffff', str: 1,   style: 2, names: ['Kofi', 'Ade', 'Yaw', 'Sami', 'Zuri'] },
+];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+export const apart = (a, b) => { const [p, q] = [rgb(a), rgb(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+export const inkOn = h => { const [r, g, b] = rgb(h); return r * .3 + g * .59 + b * .11 > 125 ? '#1b1430' : '#fff7ea'; };
+// what both sides wear: the rival changes shirt when the two look alike, and keepers get the colours that stand out most
+export function kits(us, rival) {
+  const shirt = apart(us.shirt, rival.shirt) < 170 && apart(us.shirt, rival.alt) > apart(us.shirt, rival.shirt) ? rival.alt : rival.shirt, left = ['#b8f04a', '#39c2d7', '#ff8ad0', '#8d8d99', '#ffb000'];
+  const pick = () => left.splice(left.map(c => Math.min(apart(c, us.shirt), apart(c, shirt))).reduce((m, v, i, a) => v > a[m] ? i : m, 0), 1)[0];
+  return [{ shirt: us.shirt, shorts: us.shorts, gk: pick() }, { shirt, shorts: rival.shorts, gk: pick() }];
+}
+export function cleanTeam(t) {
+  const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, txt = (v, d) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 12) || d;
+  return { name: txt(t?.name, DEFAULT.name), shirt: hex(t?.shirt, DEFAULT.shirt), shorts: hex(t?.shorts, DEFAULT.shorts), names: DEFAULT.names.map((d, i) => txt(t?.names?.[i], d)) };
+}

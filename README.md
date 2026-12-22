@@ -13,3 +13,5 @@ Idea by Aleksandar Cvetković. Built together by him and Claude (Anthropic).
 
 Version 0.3.0: teammates open up for passes, three styles of play, fouls, penalties and shootouts, goal replays, camera zoom.
 `node tools/open.mjs` measures how often a teammate is free.
+
+Version 0.4.0: knockout cup for eight teams (`src/cup.js`), seven invented rivals and a team editor (`src/teams.js`).

@@ -11,6 +11,12 @@ export const LEVELS = [
   { name: 'Normal', speed: .96, think: .28, tackle: 1.0, err: 1.0, gk: .75, press: 2.2, mark: 1.2, calm: .7, guess: .42 },
   { name: 'Hard',   speed: 1.03, think: .19, tackle: 1.5, err: .7,  gk: .88, press: 1.5, mark: .5, calm: .4, guess: .55 },
 ];
+// any strength in between, such as 1.4, and a little beyond Hard
+export function levelAt(f) {
+  const i = Math.min(1, Math.max(0, Math.floor(f))), a = LEVELS[i], b = LEVELS[i + 1], o = { name: LEVELS[Math.round(Math.min(2, f))].name };
+  for (const k in a) if (k !== 'name') o[k] = Math.max(0, a[k] + (b[k] - a[k]) * (f - i));
+  return o;
+}
 // push: how far up the team sits, line: same without the ball, run: depth of the forward run, back: how far the support player stays behind the ball
 export const STYLES = [
   { name: 'Defensive', push: -3, line: -3.5, run: 6.5, back: 4.5, gap: 3.2, shot: -.04 },
@@ -23,9 +29,9 @@ const HOME = [[-22, 0], [-11, 0], [-1, -8], [-1, 8], [8, 0]];
 const KICK = [[-22, 0], [-12, 0], [-5, -8], [-5, 8], [-4.6, 0]];
 
 export class Match {
-  constructor({ level = 1, length = 180, human = true, seed = 1, style = 1, pens = false, shootout = false } = {}) {
-    this.lv = [{ ...LEVELS[1], gk: 1 }, LEVELS[level]]; this.length = length; this.human = human;
-    this.s = seed >>> 0 || 1; this.style = [style, 1]; this.pens = pens; this.so = null; this.pen = null; this.jobs = new Map();
+  constructor({ level = 1, length = 180, human = true, seed = 1, style = 1, rival = 1, pens = false, shootout = false } = {}) {
+    this.lv = [{ ...LEVELS[1], gk: 1 }, levelAt(level)]; this.length = length; this.human = human;
+    this.s = seed >>> 0 || 1; this.style = [style, rival]; this.rival = rival; this.pens = pens; this.so = null; this.pen = null; this.jobs = new Map();
     this.P = [];
     for (let t = 0; t < 2; t++) for (let r = 0; r < 5; r++) this.P.push({
       id: t * 5 + r, team: t, role: r, dir: t ? -1 : 1, x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, face: t ? Math.PI : 0,
@@ -431,7 +437,7 @@ export class Match {
     if (car) { const m = this.P.filter(p => p.team === car.team && p.role && p !== car); if (m.length === 4) m.splice(m.findIndex(p => p.role === 1), 1);
       m.sort((a, c) => (c.x - a.x) * car.dir); this.jobs.set(m.shift(), 'run'); m.sort((a, c) => hyp(a.x - this.b.x, a.z - this.b.z) - hyp(c.x - this.b.x, c.z - this.b.z)); this.jobs.set(m[0], 'short'); this.jobs.set(m[1], 'wide'); }
     // the computer opens up when it is behind late on, and sits back when it leads
-    if (this.human) { const lead = this.score[1] - this.score[0], late = this.time / this.length > .6; this.style[1] = late && lead < 0 ? 2 : late && lead > 0 ? 0 : 1; }
+    if (this.human) { const lead = this.score[1] - this.score[0], late = this.time / this.length > .6; this.style[1] = late && lead < 0 ? 2 : late && lead > 0 ? 0 : this.rival; }
     for (let t = 0; t < 2; t++) {
       let ct = 1e9, pd = 1e9; const free = [];
       for (const p of this.P) if (p.team === t && p.role) {

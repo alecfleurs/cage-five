@@ -19,7 +19,7 @@ canvas{display:block}
 .hide{display:none!important}
 #hud{position:absolute;inset:0;pointer-events:none}
 #score{position:absolute;top:var(--t);left:50%;transform:translateX(-50%);display:flex;align-items:center;background:var(--night);border-radius:6px;overflow:hidden;font-size:20px;line-height:34px;white-space:nowrap}
-#score span{padding:0 11px}#score .a{background:var(--us);color:#2a0a04}#score .b{background:var(--them);color:#2f2300}
+#score span{padding:0 11px}#score .a{background:var(--k0);color:var(--i0)}#score .b{background:var(--k1);color:var(--i1)}
 #score b{font-weight:800;font-size:24px;padding:0 12px;font-variant-numeric:tabular-nums}
 #clock{font-variant-numeric:tabular-nums;min-width:58px;text-align:center}
 #radar{position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);opacity:.8}
@@ -47,29 +47,42 @@ button.o[aria-pressed=true]{background:var(--ink);color:var(--night)}
 button.go{background:var(--us);color:#2a0a04;font-weight:800;font-size:23px;padding:0 24px}
 button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
 #stats{border-spacing:0;font-size:18px}#stats td{padding:1px 14px 1px 0}#stats td+td{min-width:62px;font-variant-numeric:tabular-nums}
+#menu .row{flex-wrap:wrap}
+#who{position:absolute;bottom:calc(var(--b) + 88px);left:50%;transform:translateX(-50%);text-shadow:0 1px 4px var(--night)}.pen~#who{display:none}
+#cup{background:rgba(27,20,48,.93);gap:10px}#cup h1{font-size:38px}#cup p{max-width:none;color:#cfc4dc}.head{display:flex;gap:16px;align-items:center}
+#bracket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;width:100%;max-width:760px;height:216px}
+.col{display:flex;flex-direction:column}.rd{font-size:15px;color:#cfc4dc}.ties{flex:1;display:flex;flex-direction:column;justify-content:space-around}
+.tie{background:#3a2e5c;border-radius:5px;padding:1px 9px;font-size:16px;line-height:20px}.tie div{display:flex;align-items:center;gap:7px}.tie b{margin-left:auto;font-variant-numeric:tabular-nums}
+.tie i{width:11px;height:11px;border-radius:50%;background:#5d4d88;flex:none;box-shadow:0 0 0 1px rgba(255,247,234,.35)}.tie .l,.tie .tbd{color:#a99cc4}.tie .me span{color:var(--them)}
+#conf{position:absolute;inset:0;overflow:hidden;pointer-events:none}#conf i{position:absolute;top:-14px;width:8px;height:13px;animation:fall 4s linear infinite}@keyframes fall{to{transform:translate(30px,115vmax) rotate(900deg)}}
+#team{background:linear-gradient(90deg,rgba(27,20,48,.96) 0 50%,rgba(27,20,48,0) 60%);gap:10px}#team.typing{justify-content:flex-start;padding-bottom:75vmin}
+#team input{display:block;width:100%;height:42px;font:inherit;font-size:19px;color:var(--ink);background:#3a2e5c;border:2px solid #5d4d88;border-radius:6px;padding:0 10px;user-select:text;-webkit-user-select:text;touch-action:auto}#team input:focus{border-color:var(--them);outline:0}
+#team label{color:#cfc4dc;font-size:15px;scroll-margin-top:8px}.f{width:200px}#names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:46%;max-width:430px}
+.sws{align-items:center}.sws label{width:52px!important}.sws>div{display:flex;flex-wrap:wrap;gap:4px}.sw{width:34px;height:40px;border-radius:6px;border:2px solid rgba(255,247,234,.3);padding:0}.sw[aria-pressed=true]{border:3px solid var(--ink);box-shadow:0 0 0 3px var(--us)}
 .opts{display:grid;grid-template-columns:auto auto;gap:8px 28px}.opts.one{grid-template-columns:auto}
 #menu{background:linear-gradient(90deg,rgba(27,20,48,.95) 0 62%,rgba(27,20,48,.35))}
 #sty{position:absolute;top:var(--t);left:var(--l);height:44px;padding:0 14px;border:0;border-radius:8px;background:rgba(27,20,48,.7);color:var(--ink);font:inherit;pointer-events:auto}
 #pk{position:absolute;top:calc(var(--t) + 42px);left:50%;transform:translateX(-50%);display:flex;gap:22px}#pk div{display:flex;gap:5px;background:rgba(27,20,48,.7);padding:6px 8px;border-radius:6px}
-#pk i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}#pk .a i.in{background:var(--us);border-color:var(--us)}#pk .b i.in{background:var(--them);border-color:var(--them)}#pk i.out{opacity:.35;background:linear-gradient(45deg,transparent 42%,var(--ink) 42% 58%,transparent 58%)}
+#pk i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}#pk .a i.in{background:var(--k0)}#pk .b i.in{background:var(--k1)}#pk i.out{opacity:.35;background:linear-gradient(45deg,transparent 42%,var(--ink) 42% 58%,transparent 58%)}
 #hint{position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);width:max-content;max-width:42%;text-align:center;background:rgba(27,20,48,.75);border-radius:8px;padding:8px 14px}
 .pen #bP,.pen #bR{display:none}
 #rep{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;border:solid var(--night);border-width:34px 0;padding:0 var(--r) 8px var(--l);pointer-events:none;font-size:22px}#rep b{background:var(--us);color:#2a0a04;border-radius:5px;padding:0 12px}#rep span{opacity:.85;text-shadow:0 1px 3px #000}
 .sheet p{margin:0;max-width:300px}
 #help{gap:6px;font-size:16px;background:rgba(27,20,48,.96)}#help p{max-width:760px}@media (pointer:coarse){.kb{display:none}}#help b{color:var(--them)}
-@media (prefers-reduced-motion:reduce){#msg{transition:none}}
+@media (prefers-reduced-motion:reduce){#conf{display:none}#msg{transition:none}}
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="gl"></canvas>
   <div id="hud" class="hide">
-    <div id="score"><span class="a">Kites</span><b id="sc">0 - 0</b><span class="b">Owls</span><span id="clock">3:00</span></div>
+    <div id="score"><span class="a" id="nA">Kites</span><b id="sc">0 - 0</b><span class="b" id="nB">Owls</span><span id="clock">3:00</span></div>
     <button id="pause" aria-label="Pause"><i></i></button>
     <div id="pk"></div>
     <button id="sty" aria-label="Change style of play"></button>
     <div id="msg"></div>
     <div id="hint" class="hide"></div>
+    <div id="who"></div>
     <canvas id="radar" width="264" height="168" style="width:132px;height:84px"></canvas>
     <div id="touch"><div id="base"></div><div id="knob"></div>
       <div class="pad" id="bR">Sprint</div><div class="pad" id="bP">Pass</div><div class="pad" id="bS">Shoot</div></div>
@@ -86,12 +99,25 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
       <div class="row" data-k="replay"><label>Replays</label><button class="o" data-v="1">On</button><button class="o" data-v="0">Off</button></div>
       <div class="row" data-k="mute"><label>Sound</label><button class="o" data-v="0">On</button><button class="o" data-v="1">Off</button></div>
     </div>
-    <div class="row"><button class="go" id="play">Kick off</button><button class="o" id="shootout">Penalty shootout</button><button class="o" id="how">Controls</button><button class="o hide" id="install">Install</button></div>
+    <div class="row"><button class="go" id="cupgo">Cup</button><button class="o" id="play">Friendly</button><button class="o" id="shootout">Shootout</button><button class="o" id="teamgo">My team</button><button class="o" id="how">Controls</button><button class="o hide" id="install">Install</button></div>
     <p id="ver"></p>
     <p id="load">Loading the 3D engine…</p>
   </div>
   <div class="sheet hide" id="paused"><h1>Paused</h1><div class="opts one"><div class="row" data-k="style"><label>Style</label><button class="o" data-v="0">Defensive</button><button class="o" data-v="1">Standard</button><button class="o" data-v="2">Attacking</button></div><div class="row" data-k="cam"><label>Zoom</label><button class="o" data-v="0">Close</button><button class="o" data-v="1">Normal</button><button class="o" data-v="2">Wide</button></div><div class="row" data-k="replay"><label>Replays</label><button class="o" data-v="1">On</button><button class="o" data-v="0">Off</button></div><div class="row" data-k="mute"><label>Sound</label><button class="o" data-v="0">On</button><button class="o" data-v="1">Off</button></div></div><div class="row"><button class="go" id="resume">Resume</button><button class="o" id="quit">Quit match</button></div></div>
   <div class="sheet hide" id="over"><h1 id="res"></h1><table id="stats"></table><div class="row"><button class="go" id="again">Play again</button><button class="o" id="goals"></button><button class="o" id="back">Menu</button></div></div>
+  <div class="sheet hide" id="cup">
+    <div id="conf"></div>
+    <div class="head"><svg id="trophy" class="hide" viewBox="0 0 64 72" width="56" height="63" aria-hidden="true"><path d="M14 14H4c0 14 6 20 15 21M50 14h10c0 14-6 20-15 21" fill="none" stroke="#e0a800" stroke-width="5"/><path d="M13 6h38c0 24-6 36-15 39v9h9l4 10H15l4-10h9v-9C19 42 13 30 13 6z" fill="#ffd23f"/><path d="M21 12c0 12 2 19 6 24" fill="none" stroke="#fff7ea" stroke-width="4" stroke-linecap="round"/></svg><div><h1 id="cupt"></h1><p id="cups"></p></div></div>
+    <div id="bracket"></div>
+    <div class="row"><button class="go" id="cupplay">Play match</button><button class="o" id="cupnew"></button><button class="o" id="cupback">Menu</button></div>
+  </div>
+  <div class="sheet hide" id="team">
+    <label class="f">Team name<input id="tname" maxlength="12" autocomplete="off" spellcheck="false"></label>
+    <div class="row sws"><label>Shirt</label><div id="shirts"></div></div>
+    <div class="row sws"><label>Shorts</label><div id="shorts"></div></div>
+    <div id="names"></div>
+    <div class="row"><button class="go" id="teamok">Done</button><button class="o" id="teamreset">Reset</button></div>
+  </div>
   <div class="sheet hide" id="help">
     <p><b>Move:</b> drag anywhere on the left half. <b>Sprint:</b> hold it; the bar over your player is stamina.</p>
     <p><b>Pass:</b> tap for a pass to feet in the direction you push. Hold a moment for a through ball ahead of the runner.</p>
