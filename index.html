@@ -35,6 +35,8 @@ canvas{display:block}
 #bS{width:88px;height:88px;right:calc(var(--r) + 6px);bottom:calc(var(--b) + 62px);font-size:21px;border-color:var(--us)}
 #bP{width:80px;height:80px;right:calc(var(--r) + 100px);bottom:calc(var(--b) + 6px);font-size:20px}
 #bR{width:68px;height:68px;right:calc(var(--r) + 104px);bottom:calc(var(--b) + 102px);font-size:17px;border-color:rgba(255,247,234,.4)}
+#bK{width:62px;height:62px;right:calc(var(--r) + 19px);bottom:calc(var(--b) + 160px);font-size:17px;border-color:var(--them)}
+#bP.two{background:var(--them);color:#2f2300;border-color:var(--them);font-size:18px}
 #base,#knob{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
 #base{width:116px;height:116px;border:3px solid rgba(255,247,234,.4);background:rgba(27,20,48,.25)}
 #knob{width:52px;height:52px;background:rgba(255,247,234,.75)}
@@ -68,7 +70,7 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
 .pen #bP,.pen #bR{display:none}
 #rep{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;border:solid var(--night);border-width:34px 0;padding:0 var(--r) 8px var(--l);pointer-events:none;font-size:22px}#rep b{background:var(--us);color:#2a0a04;border-radius:5px;padding:0 12px}#rep span{opacity:.85;text-shadow:0 1px 3px #000}
 .sheet p{margin:0;max-width:300px}
-#help{gap:6px;font-size:16px;background:rgba(27,20,48,.96)}#help p{max-width:760px}@media (pointer:coarse){.kb{display:none}}#help b{color:var(--them)}
+#help{gap:4px;font-size:16px;line-height:1.22;background:rgba(27,20,48,.96)}#help p{max-width:760px}@media (pointer:coarse){.kb{display:none}}#help b{color:var(--them)}
 @media (prefers-reduced-motion:reduce){#conf{display:none}#msg{transition:none}}
 </style>
 </head>
@@ -85,7 +87,7 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
     <div id="who"></div>
     <canvas id="radar" width="264" height="168" style="width:132px;height:84px"></canvas>
     <div id="touch"><div id="base"></div><div id="knob"></div>
-      <div class="pad" id="bR">Sprint</div><div class="pad" id="bP">Pass</div><div class="pad" id="bS">Shoot</div></div>
+      <div class="pad" id="bR">Sprint</div><div class="pad" id="bP">Pass</div><div class="pad" id="bS">Shoot</div><div class="pad hide" id="bK">Skill</div></div>
   </div>
   <div id="rep" class="hide"><b>Replay</b><span>Tap to skip</span></div>
   <div class="sheet" id="menu">
@@ -121,11 +123,13 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
   <div class="sheet hide" id="help">
     <p><b>Move:</b> drag anywhere on the left half. <b>Sprint:</b> hold it; the bar over your player is stamina.</p>
     <p><b>Pass:</b> tap for a pass to feet in the direction you push. Hold a moment for a through ball ahead of the runner.</p>
+    <p><b>One-two:</b> tap Pass twice quickly. Your passer runs on and gets the ball straight back; you steer his run.</p>
+    <p><b>Skill:</b> tap it when a defender is right in front of you. Push up or down to choose the side, or backwards to turn away. It costs stamina.</p>
     <p><b>Shoot:</b> hold for power, release to shoot. Push up or down to pick a corner. Too much power goes over.</p>
     <p><b>Without the ball:</b> Pass becomes Switch player, Shoot becomes Tackle. Running into the ball can also win it; a missed tackle leaves you on the floor.</p>
     <p><b>Rules:</b> no throw-ins, the ball bounces off the walls. Tackling from behind is often a foul, and in the area that is a penalty.</p>
     <p><b>Style:</b> tap the button at the top left to change it during play. Attacking sends more players forward and leaves gaps at the back.</p>
-    <p class="kb"><b>Keyboard:</b> arrows or WASD, J pass, K shoot, Shift sprint, P pause.</p>
+    <p class="kb"><b>Keyboard:</b> arrows or WASD, J pass, K shoot, L skill, Shift sprint, P pause.</p>
     <div class="row"><button class="go" id="helpok">Got it</button></div>
   </div>
 </div>

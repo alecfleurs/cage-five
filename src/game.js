@@ -107,9 +107,9 @@ const pt = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.cli
 let quality = 2, rects = null;
 
 // ---------- input ----------
-const keys = {}, held = { bS: null, bP: null, bR: null }; let stick = null;
+const keys = {}, held = { bS: null, bP: null, bR: null, bK: null }; let stick = null;
 const restStick = () => { for (const i of ['base', 'knob']) { $(i).style.left = 104 + 'px'; $(i).style.top = H - 96 + 'px'; } };
-const zones = () => rects ||= ['bS', 'bP', 'bR'].map(i => { const e = $(i); return [i, e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth / 2]; });
+const zones = () => rects ||= ['bS', 'bP', 'bR', 'bK'].filter(i => $(i).offsetWidth).map(i => { const e = $(i); return [i, e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth / 2]; });
 const press = (i, id) => { held[i] = id; $(i).classList.toggle('on', id !== null); };
 stage.addEventListener('pointerdown', e => {
   if (rp && !e.target.closest('button')) { rp.skip = true; return; }
@@ -134,7 +134,7 @@ addEventListener('keyup', e => { keys[e.code] = 0; });
 function input() {
   let x = (keys.ArrowRight || keys.KeyD || 0) - (keys.ArrowLeft || keys.KeyA || 0), z = (keys.ArrowDown || keys.KeyS || 0) - (keys.ArrowUp || keys.KeyW || 0); const m = hyp(x, z); if (m > 1) { x /= m; z /= m; }
   if (stick) { const d = hyp(stick.x, stick.y); if (d > .15) { const k = Math.min(1, (d - .15) / .55) / d; x = stick.x * k; z = stick.y * k; } }
-  return { x, z, sprint: held.bR !== null || !!(keys.ShiftLeft || keys.ShiftRight), pass: held.bP !== null || !!keys.KeyJ, shoot: held.bS !== null || !!keys.KeyK };
+  return { x, z, sprint: held.bR !== null || !!(keys.ShiftLeft || keys.ShiftRight), pass: held.bP !== null || !!keys.KeyJ, shoot: held.bS !== null || !!keys.KeyK, skill: held.bK !== null || !!keys.KeyL };
 }
 
 // ---------- sound ----------
@@ -154,13 +154,13 @@ const swell = v => { hype = Math.max(hype, v); };
 
 // ---------- flow ----------
 let state = 'menu', M = new Match({ human: false, length: 1e9, seed: Date.now() }), acc = 0, prev = 0, tm = 0, msgT = 0, shake = 0;
-const VIEW = 11, CLIP = 200; let buf = [], clips = [], rp = null, celebrate = 0;
+const VIEW = 12, CLIP = 200; let buf = [], clips = [], rp = null, celebrate = 0;
 let tie = null, posing = false;                         // tie: the cup match being played
 const show = id => { posing = id === 'team'; for (const i of ['menu', 'paused', 'over', 'help', 'cup', 'team']) $(i).classList.toggle('hide', i !== id); $('hud').classList.toggle('hide', state === 'menu' || state === 'over'); };
 const say = (a, b = '', t = 1.6, small = 0) => { const m = $('msg'); m.classList.toggle('sm', !!small); m.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } m.classList.add('on'); msgT = t; };
 let lock; const wake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else lock?.release(); } catch {} };
 function start(kind) {
-  audio(); if (!cfg.help) { cfg.help = 1; save(); after = () => start(kind); return show('help'); }
+  audio(); if (cfg.help !== 2) { cfg.help = 2; save(); after = () => start(kind); return show('help'); }
   if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   const so = kind === 'shootout', c = kind === 'cup' && cfg.cup && !Cup.over(cfg.cup) ? cfg.cup : null; tie = c;
   if (c) dress(RIVALS[Cup.opponent(c)]); else { const o = RIVALS.filter(t => t && t !== rival); dress(o[Math.floor(Math.random() * o.length)]); }
@@ -212,7 +212,7 @@ function editor() {
 $('teamgo').onclick = () => { editor(); show('team'); }; $('teamok').onclick = () => { document.activeElement?.blur?.(); menu(); }; $('teamreset').onclick = () => { cfg.team = cleanTeam(DEFAULT); save(); dress(); editor(); };
 $('play').onclick = () => start('friendly'); $('again').onclick = () => { if ($('again').dataset.cup) { menu('cup'); cupScreen(); } else start(M.time < 1 ? 'shootout' : 'friendly'); }; $('shootout').onclick = () => start('shootout');
 $('goals').onclick = () => { reel = clips.slice(); nextClip(); }; $('sty').onclick = () => { cfg.style = (cfg.style + 1) % 3; save(); syncAll(); setStyle(); say(STYLES[cfg.style].name, '', 1, 1); }; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('back').onclick = () => menu();
-$('how').onclick = () => { after = null; show('help'); }; $('helpok').onclick = () => { cfg.help = 1; save(); const f = after; after = null; f ? f() : show('menu'); };
+$('how').onclick = () => { after = null; show('help'); }; $('helpok').onclick = () => { cfg.help = 2; save(); const f = after; after = null; f ? f() : show('menu'); };
 const syncs = [], syncAll = () => syncs.forEach(f => f()), setStyle = () => { $('sty').textContent = STYLES[cfg.style].name; if (M.human) M.style[0] = cfg.style; };
 document.querySelectorAll('.row[data-k]').forEach(r => { const k = r.dataset.k, sync = () => r.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === +cfg[k])); r.onclick = e => { const b = e.target.closest('button'); if (!b) return; cfg[k] = +b.dataset.v; save(); syncAll(); setStyle(); audio(); }; syncs.push(sync); sync(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); ac?.suspend?.(); } else if (state !== 'pause') ac?.resume?.(); });
@@ -220,12 +220,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { pau
 // ---------- replays: the last seconds are recorded as plain numbers and played back through the same drawing code ----------
 let reel = [];
 function record() {
-  const f = new Float32Array(10 * VIEW + 7); M.P.forEach((p, i) => f.set([p.x, p.z, p.face, p.vx, p.vz, p.kick, p.slide, p.down, p.dive, p.dvz, p.stam], i * VIEW));
+  const f = new Float32Array(10 * VIEW + 7); M.P.forEach((p, i) => f.set([p.x, p.z, p.face, p.vx, p.vz, p.kick, p.slide, p.down, p.dive, p.dvz, p.skill, p.trip], i * VIEW));
   f.set([M.b.x, M.b.y, M.b.z, M.b.vx, M.b.vz, M.owner ? M.owner.id : -1, M.pen ? 1 : 0], 10 * VIEW); buf.push(f); if (buf.length > 420) buf.shift();
 }
 function view(clip, t) {
   const i = Math.min(clip.f.length - 2, Math.floor(t)), a = clip.f[i], b = clip.f[i + 1], o = 10 * VIEW;
-  const P = M.P.map((p, k) => { const j = k * VIEW; return { id: k, team: p.team, role: p.role, dir: p.dir, px: a[j], pz: a[j + 1], x: b[j], z: b[j + 1], face: b[j + 2], vx: b[j + 3], vz: b[j + 4], kick: b[j + 5], slide: b[j + 6], down: b[j + 7], dive: b[j + 8], dvz: b[j + 9], stam: 1 }; });
+  const P = M.P.map((p, k) => { const j = k * VIEW; return { id: k, team: p.team, role: p.role, dir: p.dir, px: a[j], pz: a[j + 1], x: b[j], z: b[j + 1], face: b[j + 2], vx: b[j + 3], vz: b[j + 4], kick: b[j + 5], slide: b[j + 6], down: b[j + 7], dive: b[j + 8], dvz: b[j + 9], skill: b[j + 10], trip: b[j + 11], stam: 1 }; });
   return { P, b: { px: a[o], py: a[o + 1], pz: a[o + 2], x: b[o], y: b[o + 1], z: b[o + 2], vx: b[o + 3], vz: b[o + 4] }, owner: P[b[o + 5]] || null, phase: 'replay', scorer: null, score: M.score };
 }
 function play(clip, done) { rp = { clip, t: 0, skip: false, done, cam: clip.cam }; tp.length = 0; lastMode = ''; $('msg').classList.remove('on'); $('hud').classList.add('hide'); $('rep').classList.remove('hide'); }
@@ -245,6 +245,8 @@ function events() {
     else if (e.type === 'wall') { if (e.v > 3) hiss(500, .16, Math.min(.6, e.v * .03)); }
     else if (e.type === 'post') { tone(980, 900, .5, .35, 'triangle'); swell(.8); if (M.phase === 'play') say('Woodwork!', '', .9, 1); }
     else if (e.type === 'slide') hiss(1100, .22, .16);
+    else if (e.type === 'skill') { hiss(1800, .1, .2); if (e.ok) { swell(.65); if (mine) { say('Past him!', '', .7, 1); try { navigator.vibrate?.(18); } catch {} } } }
+    else if (e.type === 'onetwo') { try { navigator.vibrate?.([10, 40, 10]); } catch {} }
     else if (e.type === 'tackle') hiss(700, .09, .5);
     else if (e.type === 'save') { hiss(500, .12, .5); swell(.7); if (M.phase === 'play' && M.shot) say(e.p.team ? 'Saved' : 'Great save', '', .8, 1); }
     else if (e.type === 'whistle') whistle(1);
@@ -266,8 +268,10 @@ function hud(force) {
   if (M.so) $('clock').textContent = 'Pens';
   const who = M.ctrl && !party && state !== 'menu' ? nameOf(M.ctrl) : ''; if ($('who').textContent !== who) $('who').textContent = who;
   const att = pn ? pn.team === 0 : M.owner ? M.owner.team === 0 : M.last === 0; if (att !== btnKey) { btnKey = att; $('bP').textContent = att ? 'Pass' : 'Switch'; $('bS').textContent = att ? 'Shoot' : 'Tackle'; }
+  const hide = !!pn || !att, lp = M.lastPass, two = !!M.oneTwo || !!(lp && M.time - lp.t < .5 && !M.owner); if ($('bK').classList.contains('hide') !== hide) { $('bK').classList.toggle('hide', hide); if (hide) press('bK', null); rects = null; }
+  $('bP').classList.toggle('two', two); if (att && !pn) { const l = two ? 'One-two' : 'Pass'; if ($('bP').textContent !== l) $('bP').textContent = l; }
   rg.clearRect(0, 0, 264, 168); rg.fillStyle = 'rgba(27,20,48,.6)'; rg.fillRect(0, 0, 264, 168); rg.strokeStyle = 'rgba(255,247,234,.5)'; rg.lineWidth = 2; rg.strokeRect(1, 1, 262, 166); rg.beginPath(); rg.moveTo(132, 0); rg.lineTo(132, 168); rg.stroke();
-  const X = x => 132 + x / HL * 124, Y = z => 84 + z / HW * 76, dot = (x, z, r, c) => { rg.fillStyle = c; rg.beginPath(); rg.arc(X(x), Y(z), r, 0, 7); rg.fill(); };
+  const X = x => 132 + x / HL * 124, Y = z => 84 + z / HW * 76, dot = (x, z, r, c) => { rg.fillStyle = c; rg.beginPath(); rg.arc(X(x), Y(z), r, 0, 7); rg.fill(); if (r === 7) { rg.strokeStyle = 'rgba(255,247,234,.75)'; rg.lineWidth = 1.5; rg.stroke(); } };
   for (const p of M.P) { if (p === M.ctrl) dot(p.x, p.z, 10, '#fff'); dot(p.x, p.z, 7, worn[p.team].shirt); } dot(M.b.x, M.b.z, 5, '#fff');
 }
 function draw(dt, a, V = M) {
@@ -278,6 +282,8 @@ function draw(dt, a, V = M) {
     if (p.kick > 0) { l1 = 1.25 - Math.abs(p.kick - .16) * 6; a0 = .7; }
     if (p.slide > 0) { lean = 1.12; y = -.12; l0 = .35; l1 = .1; a0 = a1 = -1; }
     else if (p.down > .02 && p.dive <= 0) { lean = Math.min(1.1, p.down * 3.4) * (p.role ? 1 : 0); y = -.12 * lean; }
+    if (p.skill > 0) { const s = Math.sin(p.skill * 34); l0 = s * 1.1; l1 = -s * 1.1; a0 = 1; a1 = -1; roll = s * .28; }      // quick feet
+    else if (p.trip > 0 && p.down <= 0) { lean = Math.min(.55, p.trip * 1.6); roll = Math.sin(p.trip * 16) * .3; a0 = 1.5; a1 = 1.2; l0 = .5; l1 = -.5; }
     if (p.role === 0) { a0 = a1 = V.owner === p ? 1.3 : .5; if (p.dive > 0 || p.down > 0) { const f = p.dive > 0 ? Math.min(1, (.55 - p.dive) * 7) : Math.min(1, p.down * 4); roll = f * 1.35 * Math.sign(p.dvz || 1) * p.dir; y = f * (p.dive > 0 ? .35 : .05); a0 = a1 = 2.9; } }
     if (V.phase === 'goal' && p.team === V.scorer.team) { a0 = a1 = 2.8; y += Math.abs(Math.sin(tm * 8 + i)) * .25; }
     const k = Math.min(1, dt * 22), T = m.tilt; T.rotation.z += (lean - T.rotation.z) * k; T.rotation.x += (roll - T.rotation.x) * k; T.position.y += (y - T.position.y) * k;
@@ -325,7 +331,7 @@ function replayGoal() {                                // the clip runs from abo
   if (clip.f.length < 60) return; clips.push(clip); play(clip, () => { M.pt = Math.min(M.pt, .1); });
 }
 function pose() {                                      // the squad lines up beside the editor
-  M.P.forEach((p, i) => { const on = i < 5; p.x = p.px = on ? [2, 0, 1, 3, 4][i] * .95 : 0; p.z = p.pz = on ? 0 : -40; p.face = Math.PI / 2 + (on ? Math.sin(tm * .9 + i * .3) * .5 : 0); p.vx = p.vz = 0; p.kick = p.slide = p.down = p.dive = 0; });
+  M.P.forEach((p, i) => { const on = i < 5; p.x = p.px = on ? [2, 0, 1, 3, 4][i] * .95 : 0; p.z = p.pz = on ? 0 : -40; p.face = Math.PI / 2 + (on ? Math.sin(tm * .9 + i * .3) * .5 : 0); p.vx = p.vz = 0; p.kick = p.slide = p.down = p.dive = p.skill = p.trip = 0; });
   M.owner = null; Object.assign(M.b, { x: 1.9, px: 1.9, z: 1.1, pz: 1.1, y: R, py: R, vx: 0, vy: 0, vz: 0 });
 }
 let slow = 0, n = 0;

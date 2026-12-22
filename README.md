@@ -15,3 +15,5 @@ Version 0.3.0: teammates open up for passes, three styles of play, fouls, penalt
 `node tools/open.mjs` measures how often a teammate is free.
 
 Version 0.4.0: knockout cup for eight teams (`src/cup.js`), seven invented rivals and a team editor (`src/teams.js`).
+
+Version 0.5.0: one-two pass and skill move. `node tools/moves.mjs` measures how much each helps.
