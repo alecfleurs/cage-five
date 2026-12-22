@@ -49,7 +49,15 @@ button.o[aria-pressed=true]{background:var(--ink);color:var(--night)}
 button.go{background:var(--us);color:#2a0a04;font-weight:800;font-size:23px;padding:0 24px}
 button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
 #stats{border-spacing:0;font-size:18px}#stats td{padding:1px 14px 1px 0}#stats td+td{min-width:62px;font-variant-numeric:tabular-nums}
-#menu .row{flex-wrap:wrap}
+#menu .row,#settings .row,#season .row{flex-wrap:wrap}.big{font-size:21px}#ver{color:#cfc4dc;font-size:15px;margin-left:8px}#menu{background:linear-gradient(90deg,rgba(27,20,48,.95) 0 46%,rgba(27,20,48,.1) 66%)!important}
+#settings,#season,#squad,#records,#video{background:rgba(27,20,48,.94);gap:9px}#season h1,#squad h1,#records h1,#settings h1{font-size:34px}#season p,#squad p{max-width:none}.set #bR,.set #bK{display:none}
+#sgrid,#rgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;width:100%;max-width:800px}#rgrid{max-width:640px}#sside p,#recs p{color:#cfc4dc;font-size:16px}#sside .me{color:var(--them)}
+#table,#sqt,#rect{border-spacing:0;font-size:17px;line-height:23px;width:100%}#table td{padding:0 6px;text-align:right;font-variant-numeric:tabular-nums}#table td:nth-child(2){text-align:left;width:40%}.hd td{color:#cfc4dc;font-size:14px}#table .me td{color:var(--them)}#table .up td:first-child{box-shadow:inset 4px 0 #58c48c}#table .dn td:first-child{box-shadow:inset 4px 0 var(--us)}.nm i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;box-shadow:0 0 0 1px rgba(255,247,234,.35)}
+#rect td{padding:1px 12px 1px 0}#rect td:first-child{color:#cfc4dc}#sqt{max-width:760px}#sqt td{padding:2px 5px 2px 0}.rl{color:#cfc4dc;font-size:15px}
+.sk{position:relative;width:100%;min-width:112px;height:38px;border:0;border-radius:6px;background:#2a2146;color:var(--ink);font:inherit;font-size:18px;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 10px;cursor:pointer}.sk i{position:absolute;left:0;top:0;bottom:0;background:#5b4a94}.sk span,.sk em{position:relative;font-style:normal}.sk em{background:var(--them);color:#2f2300;border-radius:4px;padding:0 6px;font-size:15px}.sk:disabled em{background:none;color:#a99cc4}.sk:disabled{cursor:default}
+#clip{max-width:min(100%,560px);max-height:62%;border-radius:8px;background:#000}a.o{font:inherit;color:var(--ink);background:#3a2e5c;border-radius:6px;min-height:44px;padding:0 15px;display:grid;place-items:center;text-decoration:none}#gain{color:var(--them);max-width:none!important}#gain:empty{display:none}
+#vidgo{pointer-events:auto}#walk{position:absolute;left:0;right:0;bottom:calc(var(--b) + 14px);text-align:center;font-weight:800;font-size:38px;text-shadow:0 3px 0 var(--night);pointer-events:none}
+#tasks{position:absolute;left:var(--l);top:calc(var(--t) + 52px);display:flex;flex-direction:column;background:rgba(27,20,48,.72);border-radius:8px;padding:7px 12px;font-size:16px;line-height:21px}#tasks .ok{color:#8ff0c0}
 #who{position:absolute;bottom:calc(var(--b) + 88px);left:50%;transform:translateX(-50%);text-shadow:0 1px 4px var(--night)}.pen~#who{display:none}
 #cup{background:rgba(27,20,48,.93);gap:10px}#cup h1{font-size:38px}#cup p{max-width:none;color:#cfc4dc}.head{display:flex;gap:16px;align-items:center}
 #bracket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;width:100%;max-width:760px;height:216px}
@@ -84,30 +92,39 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
     <button id="sty" aria-label="Change style of play"></button>
     <div id="msg"></div>
     <div id="hint" class="hide"></div>
+    <div id="tasks" class="hide"></div>
     <div id="who"></div>
     <canvas id="radar" width="264" height="168" style="width:132px;height:84px"></canvas>
     <div id="touch"><div id="base"></div><div id="knob"></div>
       <div class="pad" id="bR">Sprint</div><div class="pad" id="bP">Pass</div><div class="pad" id="bS">Shoot</div><div class="pad hide" id="bK">Skill</div></div>
   </div>
-  <div id="rep" class="hide"><b>Replay</b><span>Tap to skip</span></div>
+  <div id="rep" class="hide"><b>Replay</b><button class="o hide" id="vidgo">Save as video</button><span id="rept">Tap to skip</span></div>
+  <div id="walk" class="hide"></div>
   <div class="sheet" id="menu">
     <h1>Cage Five</h1>
-    <div class="opts">
-      <div class="row" data-k="level"><label>Level</label><button class="o" data-v="0">Easy</button><button class="o" data-v="1">Normal</button><button class="o" data-v="2">Hard</button></div>
-      <div class="row" data-k="style"><label>Style</label><button class="o" data-v="0">Defensive</button><button class="o" data-v="1">Standard</button><button class="o" data-v="2">Attacking</button></div>
-      <div class="row" data-k="mins"><label>Minutes</label><button class="o" data-v="2">2</button><button class="o" data-v="3">3</button><button class="o" data-v="5">5</button></div>
-      <div class="row" data-k="cam"><label>Zoom</label><button class="o" data-v="0">Close</button><button class="o" data-v="1">Normal</button><button class="o" data-v="2">Wide</button></div>
-      <div class="row" data-k="pens"><label>If tied</label><button class="o" data-v="1">Penalties</button><button class="o" data-v="0">Draw</button></div>
-      <div class="row" data-k="replay"><label>Replays</label><button class="o" data-v="1">On</button><button class="o" data-v="0">Off</button></div>
-      <div class="row" data-k="mute"><label>Sound</label><button class="o" data-v="0">On</button><button class="o" data-v="1">Off</button></div>
-      <div class="row" data-k="gfx"><label>Graphics</label><button class="o" data-v="1">Full</button><button class="o" data-v="0">Light</button></div>
-    </div>
-    <div class="row"><button class="go" id="cupgo">Cup</button><button class="o" id="play">Friendly</button><button class="o" id="shootout">Shootout</button><button class="o" id="teamgo">My team</button><button class="o" id="how">Controls</button><button class="o hide" id="install">Install</button></div>
-    <p id="ver"></p>
+    <div class="row"><button class="go" id="seasongo">Career</button><button class="o big" id="cupgo">Cup</button><button class="o big" id="play">Friendly</button></div>
+    <div class="row"><button class="o" id="shootout">Shootout</button><button class="o" id="practice">Practice</button><button class="o" id="teamgo">My team</button><button class="o" id="recgo">Records</button></div>
+    <div class="row" data-k="level"><label>Level</label><button class="o" data-v="0">Easy</button><button class="o" data-v="1">Normal</button><button class="o" data-v="2">Hard</button></div>
+    <div class="row" data-k="style"><label>Style</label><button class="o" data-v="0">Defensive</button><button class="o" data-v="1">Standard</button><button class="o" data-v="2">Attacking</button></div>
+    <div class="row"><button class="o" id="setgo">Settings</button><button class="o" id="how">Controls</button><button class="o hide" id="install">Install</button><span id="ver"></span></div>
     <p id="load">Loading the 3D engine…</p>
   </div>
+  <div class="sheet hide" id="settings">
+    <h1>Settings</h1>
+    <div class="row" data-k="weather"><label>Weather</label><button class="o" data-v="0">Changing</button><button class="o" data-v="1">Clear night</button><button class="o" data-v="2">Daytime</button><button class="o" data-v="3">Rain</button><button class="o" data-v="4">Snow</button></div>
+    <div class="opts"><div class="row" data-k="mins"><label>Minutes</label><button class="o" data-v="2">2</button><button class="o" data-v="3">3</button><button class="o" data-v="5">5</button></div><div class="row" data-k="cam"><label>Zoom</label><button class="o" data-v="0">Close</button><button class="o" data-v="1">Normal</button><button class="o" data-v="2">Wide</button></div><div class="row" data-k="pens"><label>If tied</label><button class="o" data-v="1">Penalties</button><button class="o" data-v="0">Draw</button></div><div class="row" data-k="replay"><label>Replays</label><button class="o" data-v="1">On</button><button class="o" data-v="0">Off</button></div><div class="row" data-k="sets"><label>Set pieces</label><button class="o" data-v="1">On</button><button class="o" data-v="0">Off</button></div><div class="row" data-k="gfx"><label>Graphics</label><button class="o" data-v="1">Full</button><button class="o" data-v="0">Light</button></div><div class="row" data-k="mute"><label>Sound</label><button class="o" data-v="0">On</button><button class="o" data-v="1">Off</button></div></div>
+    <div class="row"><button class="go" id="setok">Done</button></div>
+  </div>
+  <div class="sheet hide" id="season">
+    <div class="head"><div><h1 id="seat"></h1><p id="seas"></p></div></div>
+    <div id="sgrid"><table id="table"></table><div id="sside"></div></div>
+    <div class="row"><button class="go" id="seaplay"></button><button class="o" id="squadgo"></button><button class="o" id="seanew"></button><button class="o" id="seaback">Menu</button></div>
+  </div>
+  <div class="sheet hide" id="squad"><h1>Squad</h1><p id="sqp"></p><table id="sqt"></table><div class="row"><button class="go" id="sqback">Done</button></div></div>
+  <div class="sheet hide" id="records"><h1>Records</h1><div id="rgrid"><table id="rect"></table><div id="recs"></div></div><div class="row"><button class="go" id="recback">Menu</button></div></div>
+  <div class="sheet hide" id="video"><video id="clip" controls playsinline loop></video><div class="row"><button class="go" id="vidshare">Share video</button><a class="o" id="vidsave">Save video</a><button class="o" id="vidback">Back</button></div></div>
   <div class="sheet hide" id="paused"><h1>Paused</h1><div class="opts one"><div class="row" data-k="style"><label>Style</label><button class="o" data-v="0">Defensive</button><button class="o" data-v="1">Standard</button><button class="o" data-v="2">Attacking</button></div><div class="row" data-k="cam"><label>Zoom</label><button class="o" data-v="0">Close</button><button class="o" data-v="1">Normal</button><button class="o" data-v="2">Wide</button></div><div class="row" data-k="replay"><label>Replays</label><button class="o" data-v="1">On</button><button class="o" data-v="0">Off</button></div><div class="row" data-k="mute"><label>Sound</label><button class="o" data-v="0">On</button><button class="o" data-v="1">Off</button></div></div><div class="row"><button class="go" id="resume">Resume</button><button class="o" id="quit">Quit match</button></div></div>
-  <div class="sheet hide" id="over"><h1 id="res"></h1><table id="stats"></table><div class="row"><button class="go" id="again">Play again</button><button class="o" id="goals"></button><button class="o" id="back">Menu</button></div></div>
+  <div class="sheet hide" id="over"><h1 id="res"></h1><table id="stats"></table><p id="gain"></p><div class="row"><button class="go" id="again">Play again</button><button class="o" id="goals"></button><button class="o" id="back">Menu</button></div></div>
   <div class="sheet hide" id="cup">
     <div id="conf"></div>
     <div class="head"><svg id="trophy" class="hide" viewBox="0 0 64 72" width="56" height="63" aria-hidden="true"><path d="M14 14H4c0 14 6 20 15 21M50 14h10c0 14-6 20-15 21" fill="none" stroke="#e0a800" stroke-width="5"/><path d="M13 6h38c0 24-6 36-15 39v9h9l4 10H15l4-10h9v-9C19 42 13 30 13 6z" fill="#ffd23f"/><path d="M21 12c0 12 2 19 6 24" fill="none" stroke="#fff7ea" stroke-width="4" stroke-linecap="round"/></svg><div><h1 id="cupt"></h1><p id="cups"></p></div></div>
@@ -119,18 +136,18 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
     <div class="row sws"><label>Shirt</label><div id="shirts"></div></div>
     <div class="row sws"><label>Shorts</label><div id="shorts"></div></div>
     <div id="names"></div>
-    <div class="row"><button class="go" id="teamok">Done</button><button class="o" id="teamreset">Reset</button></div>
+    <div class="row"><button class="go" id="teamok">Done</button><button class="o" id="sqgo">Strengths</button><button class="o" id="teamreset">Reset</button></div>
   </div>
   <div class="sheet hide" id="help">
-    <p><b>Move:</b> drag anywhere on the left half. <b>Sprint:</b> hold it; the bar over your player is stamina.</p>
-    <p><b>Pass:</b> tap for a pass to feet in the direction you push. Hold a moment for a through ball ahead of the runner.</p>
-    <p><b>One-two:</b> tap Pass twice quickly. Your passer runs on and gets the ball straight back; you steer his run.</p>
-    <p><b>Skill:</b> tap it when a defender is right in front of you. Push up or down to choose the side, or backwards to turn away. It costs stamina.</p>
-    <p><b>Shoot:</b> hold for power, release to shoot. Push up or down to pick a corner. Too much power goes over.</p>
-    <p><b>Without the ball:</b> Pass becomes Switch player, Shoot becomes Tackle. Running into the ball can also win it; a missed tackle leaves you on the floor.</p>
-    <p><b>Rules:</b> no throw-ins, the ball bounces off the walls. Tackling from behind is often a foul, and in the area that is a penalty.</p>
-    <p><b>Style:</b> tap the button at the top left to change it during play. Attacking sends more players forward and leaves gaps at the back.</p>
-    <p class="kb"><b>Keyboard:</b> arrows or WASD, J pass, K shoot, L skill, Shift sprint, P pause.</p>
+    <p><b>Move</b> on the left half, hold <b>Sprint</b> to run. The bar over your player is stamina.</p>
+    <p><b>Pass:</b> tap to feet, hold for a ball ahead of the runner. Near the corners, hold it for a high cross. Tap twice for a one-two.</p>
+    <p><b>Shoot:</b> hold for power, push up or down for a corner. <b>Slide your thumb while holding to curl it.</b></p>
+    <p><b>Header or volley:</b> press Shoot while a high ball is on its way to you.</p>
+    <p><b>Skill:</b> tap it with a defender in front of you. Push up, down or back to choose the direction.</p>
+    <p><b>Without the ball:</b> Switch changes player, Tackle slides, and holding Keeper sends your keeper out to the ball.</p>
+    <p><b>Set pieces:</b> corners when a defender puts it off the end wall, free kicks and penalties for fouls.</p>
+    <p><b>Gamepad:</b> A pass, B or X shoot, Y skill or keeper, RB sprint, LB curl, Start pause.</p>
+    <p class="kb"><b>Keyboard:</b> arrows or WASD, J pass, K shoot, I curl, L skill or keeper, Shift sprint, P pause.</p>
     <div class="row"><button class="go" id="helpok">Got it</button></div>
   </div>
 </div>

@@ -42,6 +42,7 @@ const KICK = [[0, { rHip: .3, rKnee: .5, rAnkle: -.45, lHip: .3, lKnee: .42, lea
   [.09, { rHip: 1.12, rKnee: .18, rAnkle: -.5, lHip: .12, lKnee: .28, lean: -.12, sLean: .2, yaw: .3, sYaw: -.5, rArm: -.75, rArmOut: .6, rElbow: .4, lArm: .95, lArmOut: .75, lElbow: .6 }],
   [.22, { rHip: 1.3, rKnee: .45, rAnkle: -.3, rOut: -.12, lHip: -.02, lKnee: .16, lean: -.1, sLean: .22, yaw: .38, sYaw: -.45, rArm: -.6, rArmOut: .5, rElbow: .5, lArm: .8, lArmOut: .55, lElbow: .8 }],
   [.42, { rHip: .55, rKnee: .7, lHip: .05, lKnee: .3, lean: .05, sLean: .1, rArm: 0, rArmOut: .3, rElbow: .8, lArm: .2, lArmOut: .3, lElbow: .9 }]].map(([t, o]) => [t, set(o)]);
+const HEAD = [set({ lean: -.12, sLean: -.38, rHip: .1, rKnee: .75, lHip: -.05, lKnee: .95, rAnkle: -.4, lAnkle: -.4, rArm: .5, rArmOut: .75, rElbow: .8, lArm: .5, lArmOut: .75, lElbow: .8, hPitch: .3 }), set({ lean: .12, sLean: .42, rHip: .5, rKnee: .5, lHip: .4, lKnee: .6, rAnkle: -.4, lAnkle: -.4, rArm: -.5, rArmOut: .6, rElbow: .9, lArm: -.5, lArmOut: .6, lElbow: .9, hPitch: -.35 })];
 const blend = (out, a, w) => { for (let i = 0; i < NJ; i++) out[i] += (a[i] - out[i]) * w; return out; };
 
 const tmp = new Float32Array(NJ);
@@ -54,8 +55,9 @@ export function animate(m, p, dt, t, o = {}) {
   if (!(p.slide > 0) && !(p.dive > 0)) m.u += v * dt / stride(m.v);
   const g = gait(tmp, m.u, m.v, m.dir, t + (m.id || 0));
   g[J.roll] += clamp(m.turn * m.v * .012, -.38, .38); g[J.lean] += clamp(m.push * .012, -.22, .2);      // lean into turns, starts and stops
-  if (p.role === 0 && !o.party) { const w = (1 - ease((m.v - 2.5) / 2)); if (o.hold) { for (const n in HOLD) g[J[n]] = HOLD[n]; } else blend(g, READY, w * .85); }
+  if (p.role === 0 && !o.party && !o.calm) { const w = (1 - ease((m.v - 2.5) / 2)); if (o.hold) { for (const n in HOLD) g[J[n]] = HOLD[n]; } else blend(g, READY, w * .85); }
   if (o.look !== undefined) { const l = clamp(wrap(o.look), -1.15, 1.15); g[J.hYaw] = l * .75 - g[J.sYaw] - g[J.yaw]; }
+  if (p.wall > 0 && m.v < 2) { g[J.rArm] = g[J.lArm] = .42; g[J.rArmOut] = g[J.lArmOut] = -.22; g[J.rElbow] = g[J.lElbow] = .55; }      // in the wall, hands in front
   // actions
   let a = null, w = 0, rate = 16;
   if (p.slide > 0) { a = SLIDE; w = 1; rate = 22; m.slid = .5; }
@@ -63,6 +65,7 @@ export function animate(m, p, dt, t, o = {}) {
     e.set(set({ roll: s * 1.38, lean: .05, sRoll: s * -.12, rHip: .25, rKnee: s > 0 ? .9 : .35, rOut: .12, lHip: .25, lKnee: s > 0 ? .35 : .9, lOut: .12, rArm: 2.75, rArmOut: -.05, rElbow: .15, lArm: 2.75, lArmOut: -.05, lElbow: .15, rAnkle: -.4, lAnkle: -.4 }, .3 + Math.sin(q * Math.PI) * .55 + (1 - q) * .25)); }
   else if (p.down > 0 && p.role === 0) { const e = m.act, s = m.side || 1; a = e; w = clamp(p.down * 6, 0, 1); rate = 14; e.set(set({ roll: s * 1.35, rHip: .7, rKnee: .9, lHip: .55, lKnee: .8, rArm: 1.9, rElbow: .5, lArm: 1.9, lElbow: .5 }, .2)); }
   else if (p.down > .02) { a = m.slid > 0 ? SIT : TRIP; w = clamp(p.down * 5, 0, 1); rate = 12; }
+  else if (p.jump > 0) { const e = m.act, u = 1 - p.jump / .42; a = e; w = u < .8 ? 1 : (1 - u) * 5; rate = 30; e.set(HEAD[0]); blend(e, HEAD[1], ease(u * 3.2)); e[J.y] = -.02 + Math.max(0, .42 * (1 - (u * 1.25) ** 2)); }      // the ball is met at the top of the jump
   else if (p.skill > 0) { const e = m.act, s = Math.sin(p.skill * 21), c2 = Math.cos(p.skill * 21); a = e; w = 1; rate = 26;      // step-over: one foot circles the ball, hips drop the other way
     e.set(set({ lean: .14, sLean: .2, roll: s * .2, sRoll: -s * .28, yaw: s * .3, sYaw: -s * .45, rHip: .55 + c2 * .5, rOut: .15 + Math.max(0, s) * .55, rKnee: .8, lHip: .5 - c2 * .5, lOut: .15 + Math.max(0, -s) * .55, lKnee: .85, rArm: -.2 - s * .5, rArmOut: .75, rElbow: .8, lArm: -.2 + s * .5, lArmOut: .75, lElbow: .8 })); }
   else if (p.trip > .05) { a = TRIP; w = clamp(p.trip * 3.5, 0, 1); rate = 12; }
