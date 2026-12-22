@@ -194,7 +194,7 @@ export class Match {
   aerial() {
     const b = this.b, v = hyp(b.vx, b.vz); if (this.owner || b.y < .5 || b.y > 2.42 || v > 24) return false; let best = null, bs = -1e9;
     for (const p of this.P) {
-      if (!p.role || p.off || p.cd > 0 || p.hc > 0 || p.down > .1 || p.trip > .1 || p.slide > 0) continue; const d = hyp(b.x - p.x, b.z - p.z); if (d > .78) continue;
+      if (!p.role || p.off || this.practice && p.team || p.cd > 0 || p.hc > 0 || p.down > .1 || p.trip > .1 || p.slide > 0) continue; const d = hyp(b.x - p.x, b.z - p.z); if (d > .78) continue;
       const own = this.last === p.team, user = this.human && p === this.ctrl, high = b.y > 1.38; if (!own && b.vy > 2.2) continue;
       const dg = hyp(p.dir * HL - p.x, p.z), back = hyp(-p.dir * HL - p.x, p.z), shot = user ? this.pressS >= 0 || this.queue?.k === 'shoot' : own && dg < (high ? 9.5 : 10) && Math.abs(p.z) < 8, feed = user && (this.pressP >= 0 || this.queue?.k === 'pass');
       let act = shot ? 'shot' : feed && high ? 'pass' : null;
@@ -537,6 +537,7 @@ export class Match {
     const b = this.b, gx = -p.dir * HL, gk = this.lv[p.team].gk * (1 + p.a[3] * .16);
     if (this.owner === p) {
       p.hold += dt; p.ax = p.az = 0; const wait = 1.1;
+      if (p.hold > wait && this.practice && p.team) return this.kickoff(0);
       if (p.hold > wait) {
         let best = null, bs = -1e9;
         for (const m of this.P) if (m.team === p.team && m.role) { const s = this.lane(p.x, p.z, m.x, m.z, p.team) + Math.min(5, this.open(m.x, m.z, p.team)) * .5 + this.rnd() * .5; if (s > bs) { bs = s; best = m; } }
@@ -613,7 +614,7 @@ export class Match {
     if (this.aerial()) return;
     const v = hyp(b.vx, b.vy, b.vz); let best = null, bd = 1e9;
     for (const p of P) {
-      if (p.cd > 0 || p.off) continue;
+      if (p.cd > 0 || p.off || this.practice && p.team && p.role) continue;      // the practice defender only gets in the way
       if (!p.role) {
         const s = Math.sign(p.dvz), dv = p.dive > 0, dz = b.z - p.z - (dv ? s * .45 : 0), dx = Math.abs(b.x - p.x);
         if (Math.abs(p.x) > HL - 8 && dx < .3 + v * dt && Math.abs(dz) < (dv ? .85 : .6) && b.y < (dv ? 1.75 : 2.25)) {
