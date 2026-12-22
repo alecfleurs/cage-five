@@ -16,6 +16,6 @@
   "devDependencies": {
     "vite": "^5.4.21"
   },
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "5v5 arcade 3D football for Android phones"
 }

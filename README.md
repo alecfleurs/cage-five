@@ -17,3 +17,5 @@ Version 0.3.0: teammates open up for passes, three styles of play, fouls, penalt
 Version 0.4.0: knockout cup for eight teams (`src/cup.js`), seven invented rivals and a team editor (`src/teams.js`).
 
 Version 0.5.0: one-two pass and skill move. `node tools/moves.mjs` measures how much each helps.
+
+Version 0.6.0: new graphics. `src/body.js` builds the players (one skinned mesh each, painted kit), `src/pose.js` moves them, `src/arena.js` is the stadium with reflections. Everything is made in code, no downloaded models. `tools/closeup.mjs` takes close-ups of each movement.
