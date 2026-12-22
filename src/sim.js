@@ -33,10 +33,10 @@ const HOME = [[-22, 0], [-11, 0], [-1, -8], [-1, 8], [8, 0]];
 const KICK = [[-22, 0], [-12, 0], [-5, -8], [-5, 8], [-4.6, 0]];
 
 export class Match {
-  constructor({ level = 1, length = 180, human = true, seed = 1, style = 1, rival = 1, pens = false, shootout = false, skills = null, weather = 'clear', practice = false, setPieces = true } = {}) {
+  constructor({ level = 1, length = 180, human = true, seed = 1, style = 1, rival = 1, pens = false, shootout = false, skills = null, weather = 'clear', practice = false, setPieces = true, tap = .5 } = {}) {
     this.lv = [{ ...LEVELS[1], gk: 1 }, levelAt(level)]; this.length = length; this.human = human;
     this.s = seed >>> 0 || 1; this.style = [style, rival]; this.rival = rival; this.pens = pens; this.so = null; this.pen = null; this.oneTwo = null; this.lastPass = null; this.jobs = new Map();
-    this.kg = KG * (WEATHER[weather] || 1); this.practice = practice; this.setPieces = setPieces && !practice; this.set = null; this.curl = false; this.rush = false;
+    this.tap = tap; this.kg = KG * (WEATHER[weather] || 1); this.practice = practice; this.setPieces = setPieces && !practice; this.set = null; this.curl = false; this.rush = false;
     this.P = [];
     for (let t = 0; t < 2; t++) for (let r = 0; r < 5; r++) this.P.push({
       id: t * 5 + r, team: t, role: r, dir: t ? -1 : 1, x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, face: t ? Math.PI : 0,
@@ -359,7 +359,7 @@ export class Match {
   }
   buttons(inp) {
     const c = this.ctrl, t = this.time, attack = this.owner ? this.owner.team === 0 : this.last === 0;
-    const lp = this.lastPass, quick = lp && t - lp.t < .5 && !this.owner && this.target === lp.to;
+    const lp = this.lastPass, quick = lp && t - lp.t < this.tap && !this.owner && this.target === lp.to;
     if (inp.pass && !this.btn.pass) { if (quick) { this.oneTwo = { from: lp.from, to: lp.to, t }; this.lost = this.rnd() < this.lv[1].fooled + .1 ? { p: lp.from, t: t + 1.7 } : null; this.lastPass = null; this.ctrl = lp.from; this.swCd = 1; let o = null, od = 3.5; for (const e of this.P) if (e.team && e.role) { const d = hyp(e.x - lp.from.x, e.z - lp.from.z); if (d < od) { od = d; o = e; } } if (o && this.rnd() < this.lv[1].fooled) o.trip = .5;       // his marker watches the ball
         this.emit('onetwo', { p: lp.from }); } else if (attack) this.pressP = t; else { this.predict(); this.autoSwitch(true); } }
     if (inp.shoot && !this.btn.shoot) { if (attack) this.pressS = t; else this.lunge(c); }

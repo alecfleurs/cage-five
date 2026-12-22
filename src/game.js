@@ -6,14 +6,14 @@ import * as Cup from './cup.js';
 import { buildArena, makeBall } from './arena.js';
 import { Body } from './body.js';
 import * as Car from './career.js';
+import { clean, pack, unpack, summary } from './save.js';
 import { pad, focusMove, makeCrowd, recorder } from './extras.js';
 import { newMotion, animate } from './pose.js';
 
 const $ = i => document.getElementById(i), hyp = Math.hypot, clamp = THREE.MathUtils.clamp;
 const stage = $('stage'), US = 0xff5a3c, THEM = 0xffd23f;
-const cfg = { level: 1, mins: 3, mute: 0, help: 0, style: 1, cam: 1, pens: 1, replay: 1, team: null, cup: null, won: [0, 0, 0], gfx: 1, weather: 0, sets: 1, car: null, rec: null };
-try { Object.assign(cfg, JSON.parse(localStorage.getItem('cage5') || '{}')); } catch {}
-cfg.team = cleanTeam(cfg.team); if (!Cup.validCup(cfg.cup)) cfg.cup = null; if (!Array.isArray(cfg.won)) cfg.won = [0, 0, 0]; if (!Car.validCareer(cfg.car)) cfg.car = null; cfg.rec = Object.assign({ p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, streak: 0, best: 0, big: null, hat: 0, scorers: {} }, cfg.rec);
+let stored = null; try { stored = JSON.parse(localStorage.getItem('cage5') || 'null'); } catch {}
+const cfg = clean(stored);
 const save = () => { try { localStorage.setItem('cage5', JSON.stringify(cfg)); } catch {} };
 
 // ---------- scene ----------
@@ -44,33 +44,41 @@ function resize() {
   const w = innerWidth, h = innerHeight; turned = h > w; W = turned ? h : w; H = turned ? w : h;
   stage.style.width = W + 'px'; stage.style.height = H + 'px'; stage.classList.toggle('turn', turned);
   stage.style.transform = turned ? `translate(${w}px,0) rotate(90deg)` : ''; 
-  const pr = Math.min(devicePixelRatio || 1, cfg.gfx ? quality : Math.min(quality, 1.25)); ren.setPixelRatio(pr); ren.setSize(W, H); arena.wet = !!cfg.gfx && mirrorOk; arena.size(W * pr, H * pr); cam.aspect = W / H; cam.updateProjectionMatrix(); rects = null; restStick();
+  const pr = Math.min(devicePixelRatio || 1, cfg.gfx ? quality : Math.min(quality, 1.25)); ren.setPixelRatio(pr); ren.setSize(W, H); arena.wet = !!cfg.gfx && mirrorOk; arena.size(W * pr, H * pr); cam.aspect = W / H; cam.updateProjectionMatrix(); placePads(); restStick();
 }
 const pt = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 let quality = 2, mirrorOk = true, rects = null;
 
 // ---------- input ----------
 const keys = {}, held = { bS: null, bP: null, bR: null, bK: null }; let stick = null;
-let slideAt = null, slid = false, usePad = false;
-const restStick = () => { for (const i of ['base', 'knob']) { $(i).style.left = 104 + 'px'; $(i).style.top = H - 96 + 'px'; } };
+let laying = false, drag = null, slideAt = null, slid = false, usePad = false;
+const restStick = () => { for (const i of ['base', 'knob']) { $(i).style.left = (cfg.hand ? W - 104 : 104) + 'px'; $(i).style.top = H - 96 + 'px'; } };
+// button places: distance from the right and bottom edge, size, letter size. The user can move, resize and mirror them.
+const PADS = { bS: [50, 106, 88, 21], bP: [140, 46, 80, 20], bR: [138, 136, 68, 17], bK: [50, 191, 62, 17] };
+function placePads() {
+  const k = [.84, 1, 1.2][cfg.size], right = $('safe').offsetLeft, bottom = $('safe').offsetTop;
+  for (const id in PADS) { const [x, y, d, f] = PADS[id], own = cfg.pads[id], s = d * k, cx = own ? own[0] * W : cfg.hand ? W - right + x * k : right - x * k, cy = own ? own[1] * H : bottom - y * k, e = $(id).style; e.width = e.height = s + 'px'; e.fontSize = f * k + 'px'; e.right = e.bottom = 'auto'; e.left = clamp(cx, s / 2 + 4, W - s / 2 - 4) - s / 2 + 'px'; e.top = clamp(cy, s / 2 + 4, H - s / 2 - 4) - s / 2 + 'px'; } rects = null;
+}
 const zones = () => rects ||= ['bS', 'bP', 'bR', 'bK'].filter(i => $(i).offsetWidth).map(i => { const e = $(i); return [i, e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth / 2]; });
 const press = (i, id) => { held[i] = id; $(i).classList.toggle('on', id !== null); };
 stage.addEventListener('pointerdown', e => {
   if (e.target.closest('button,input,video')) return; if (walk) { walk.t = 99; return; } if (rp) { rp.skip = true; return; }
+  if (laying) { const [x, y] = pt(e); for (const [i, cx, cy, q] of zones()) if (hyp(x - cx, y - cy) < q + 6) { drag = { id: e.pointerId, b: i, dx: cx - x, dy: cy - y }; press(i, e.pointerId); return; } return; }
   if (state !== 'play' || e.target.closest('button')) return; e.preventDefault(); const [x, y] = pt(e);
   if (e.pointerType === 'mouse' && e.button) return;
-  if (x < W * .48) { stick = { id: e.pointerId, ox: x, oy: y, x: 0, y: 0 }; $('base').style.left = $('knob').style.left = x + 'px'; $('base').style.top = $('knob').style.top = y + 'px'; return; }
   let b = null, bd = 1e9; for (const [i, cx, cy, r] of zones()) { const d = hyp(x - cx, y - cy) - r; if (d < bd) { bd = d; b = i; } }
+  if (bd > 2 && (cfg.hand ? x > W * .52 : x < W * .48)) { stick = { id: e.pointerId, ox: x, oy: y, x: 0, y: 0 }; $('base').style.left = $('knob').style.left = x + 'px'; $('base').style.top = $('knob').style.top = y + 'px'; return; }
   if (bd < 34) { press(b, e.pointerId); if (b === 'bS') { slideAt = [x, y]; slid = false; } try { navigator.vibrate?.(8); } catch {} }
 });
 addEventListener('pointermove', e => {
-  if (held.bS === e.pointerId && slideAt) { const [x, y] = pt(e); if (hyp(x - slideAt[0], y - slideAt[1]) > 30) slid = true; }
+  if (drag && e.pointerId === drag.id) { const [x, y] = pt(e); cfg.pads[drag.b] = [clamp((x + drag.dx) / W, 0, 1), clamp((y + drag.dy) / H, .17, 1)]; placePads(); return; }
+  if (held.bS === e.pointerId && slideAt) { const [x, y] = pt(e); if (hyp(x - slideAt[0], y - slideAt[1]) > [20, 30, 48, 1e9][cfg.curl]) slid = true; }
   if (!stick || e.pointerId !== stick.id) return; const [x, y] = pt(e); let dx = x - stick.ox, dy = y - stick.oy; const d = hyp(dx, dy), m = 48;
   if (d > m * 1.35) { const k = (d - m * 1.35) / d; stick.ox += dx * k; stick.oy += dy * k; dx = x - stick.ox; dy = y - stick.oy; }
   const q = Math.min(1, m / (hyp(dx, dy) || 1)); stick.x = dx * q / m; stick.y = dy * q / m;
   $('base').style.left = stick.ox + 'px'; $('base').style.top = stick.oy + 'px'; $('knob').style.left = stick.ox + dx * q + 'px'; $('knob').style.top = stick.oy + dy * q + 'px';
 });
-const lift = e => { if (stick && e.pointerId === stick.id) { stick = null; restStick(); } for (const i in held) if (held[i] === e.pointerId) press(i, null); };
+const lift = e => { if (drag && e.pointerId === drag.id) { drag = null; save(); } if (stick && e.pointerId === stick.id) { stick = null; restStick(); } for (const i in held) if (held[i] === e.pointerId) press(i, null); };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 const clearInput = () => { stick = null; restStick(); for (const i in held) press(i, null); for (const k in keys) keys[k] = 0; };
 addEventListener('contextmenu', e => e.preventDefault());
@@ -104,7 +112,7 @@ const swell = v => { hype = Math.max(hype, v); };
 let state = 'menu', M = new Match({ human: false, length: 1e9, seed: Date.now() }), acc = 0, prev = 0, tm = 0, msgT = 0, shake = 0;
 const VIEW = 14, CLIP = 200; let buf = [], clips = [], rp = null, celebrate = 0;
 let tie = null, posing = false, walk = null, sky = 'clear', tasks = null;      // tie: the competition this match belongs to, 'cup' or 'season'
-const show = id => { posing = id === 'team'; for (const i of ['menu', 'paused', 'over', 'help', 'cup', 'team', 'settings', 'season', 'squad', 'records', 'video']) $(i).classList.toggle('hide', i !== id); $('hud').classList.toggle('hide', state === 'menu' || state === 'over'); };
+const show = id => { posing = id === 'team'; laying = id === 'layout'; stage.classList.toggle('lay', laying); if (laying) { for (const i in PADS) $(i).classList.remove('hide'); $('touch').classList.remove('hide', 'pen', 'set'); $('bS').textContent = 'Shoot'; $('bP').textContent = 'Pass'; $('bK').textContent = 'Skill'; rects = null; btnKey = ''; } for (const i of ['menu', 'paused', 'over', 'help', 'cup', 'team', 'settings', 'season', 'squad', 'records', 'video', 'layout', 'backup']) $(i).classList.toggle('hide', i !== id); $('hud').classList.toggle('hide', !laying && (state === 'menu' || state === 'over')); };
 const say = (a, b = '', t = 1.6, small = 0) => { const m = $('msg'); m.classList.toggle('sm', !!small); m.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } m.classList.add('on'); msgT = t; };
 let lock; const wake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else lock?.release(); } catch {} };
 function start(kind) {
@@ -114,7 +122,7 @@ function start(kind) {
   const any = Math.random(); sky = ['', 'clear', 'day', 'rain', 'snow'][cfg.weather] || (prac ? 'day' : any < .45 ? 'clear' : any < .75 ? 'day' : any < .92 ? 'rain' : 'snow'); arena.weather(sky); choir?.weather(sky === 'rain');
   arena.kitCheck = () => { if (sky === 'snow' && !cfg.weather && worn.some(w => w.shirt === '#ffffff')) { sky = 'clear'; arena.weather(sky); } };      // no white shirts on snow
   if (c) dress(RIVALS[Cup.opponent(c)]); else if (lg) dress(RIVALS[nx.opp], !nx.home); else { const o = RIVALS.filter(t => t && t !== rival); dress(o[Math.floor(Math.random() * o.length)]); }
-  arena.kitCheck(); M = new Match({ level: c ? Cup.strength(c) : lg ? Car.strength(lg) : prac ? 0 : cfg.level, rival: rival.style, length: prac ? 1e9 : cfg.mins * 60, seed: Date.now(), style: cfg.style, pens: !!c || !lg && !!cfg.pens, shootout: so, practice: prac, weather: sky, setPieces: !!cfg.sets, skills: [cfg.team.skills, lg ? Car.rivalSkills(lg, nx.opp) : rival.skills] }); const st = star({ ...rival, skills: M.P.slice(5).map(p => p.a.map(v => v * 5 + 5)) });
+  arena.kitCheck(); M = new Match({ level: c ? Cup.strength(c) : lg ? Car.strength(lg) : prac ? 0 : cfg.level, rival: rival.style, length: prac ? 1e9 : cfg.mins * 60, seed: Date.now(), style: cfg.style, pens: !!c || !lg && !!cfg.pens, shootout: so, practice: prac, weather: sky, setPieces: !!cfg.sets, tap: [.34, .5, .75][cfg.tap], skills: [cfg.team.skills, lg ? Car.rivalSkills(lg, nx.opp) : rival.skills] }); const st = star({ ...rival, skills: M.P.slice(5).map(p => p.a.map(v => v * 5 + 5)) });
   tasks = prac ? { 'One-two': 0, 'Skill move': 0, 'Cross': 0, 'Header or volley': 0, 'Curled shot': 0, 'Goal': 0 } : null; showTasks(); M.tally = [];
   clearInput(); state = 'play'; acc = 0; tp.length = 0; buf = []; clips = []; rp = null; lastMode = ''; hudKey = ''; show(''); rects = null; hud(true); wake(1);
   $('quit').textContent = tie ? 'Leave (replay this match later)' : prac ? 'End practice' : 'Quit match';
@@ -159,9 +167,9 @@ $('cupnew').onclick = () => { if (!Cup.over(cfg.cup) && cfg.cup.round && !sure) 
 // ---------- season, squad, records ----------
 const team = i => i ? RIVALS[i] : cfg.team, nth = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 function seasonScreen() {
-  if (!cfg.car) { cfg.car = Car.newCareer(cfg.level); save(); } const c = cfg.car, end = Car.done(c), rk = Car.ranking(c), pos = rk.findIndex(r => r.i === 0) + 1; scrap = 0;
+  if (!cfg.car) { cfg.car = Car.newCareer(cfg.level); save(); navigator.storage?.persist?.().catch(() => {}); } const c = cfg.car, end = Car.done(c), rk = Car.ranking(c), pos = rk.findIndex(r => r.i === 0) + 1; scrap = 0;
   $('seat').textContent = end ? pos === 1 ? `Champions of the ${Car.DIVS[c.div]}!` : `You finished ${nth(pos)}` : `Match ${c.rd + 1} of 14: ${Car.next(c).home ? '' : 'away to '}${Car.next(c).home ? 'home to ' : ''}${team(Car.next(c).opp).name}`;
-  const st = !end && star({ ...team(Car.next(c).opp), skills: Car.rivalSkills(c, Car.next(c).opp) }); $('seas').textContent = `${Car.DIVS[c.div]}  ·  Season ${c.season}  ·  ${['Easy', 'Normal', 'Hard'][c.level]}` + (st ? `  ·  Watch ${st.name}, strong in ${st.what}` : '');
+  const st = !end && star({ ...team(Car.next(c).opp), skills: Car.rivalSkills(c, Car.next(c).opp) }); $('seas').textContent = `${Car.DIVS[c.div]}  ·  Season ${c.season}  ·  ${['Easy', 'Normal', 'Hard'][c.level]}` + (st ? `  ·  Watch ${st.name}, strong in ${st.what}` : '') + (end && (!cfg.saved || Date.now() - new Date(cfg.saved) > 2.6e9) ? '  ·  Tip: back up your career in Settings' : '');
   const row = (cells, cls) => { const t = el('tr', cls); cells.forEach(x => { const d = el('td'); x instanceof Node ? d.append(x) : d.textContent = x; t.append(d); }); return t; }, name = i => { const s = el('span', 'nm'), d = el('i'); d.style.background = team(i).shirt; s.append(d, team(i).name); return s; };
   $('table').replaceChildren(row(['', 'Team', 'P', 'W', 'D', 'L', 'Goals', 'Pts'], 'hd'), ...rk.map(({ i, t }, k) => row([k + 1, name(i), t[0], t[1], t[2], t[3], `${t[4]}-${t[5]}`, t[6]], (i ? '' : 'me ') + (k < 2 && c.div < 2 ? 'up' : k > 5 && c.div ? 'dn' : k === 0 ? 'up' : ''))));
   const top = Object.entries(c.goals).sort((a, b) => b[1] - a[1])[0]; $('sside').replaceChildren(...(c.last.length ? [el('b', '', 'Last results'), ...c.last.map(([h, a, x, y]) => el('p', h && a ? '' : 'me', `${team(h).name} ${x}-${y} ${team(a).name}`))] : [el('b', '', 'How it works'), el('p', '', c.div < 2 ? 'The top two go up.' : 'Top league: win it.'), el('p', '', c.div ? 'The bottom two go down.' : 'Nobody goes down from here.'), el('p', '', 'Wins earn training points for your squad.')]), ...(top ? [el('p', '', `Your top scorer: ${top[0]}, ${top[1]}`)] : []), ...(c.hist.length && !c.last.length ? c.hist.slice(-3).map(h => el('p', '', `Season ${h.season}: ${nth(h.pos)}, ${Car.DIVS[h.div]}`)) : []));
@@ -193,6 +201,20 @@ function walkOut(dt) {
   M.P.forEach((p, i) => { const k = i % 5, z = -11 + walk.t * 1.55 - k * 1.25 + 2; p.x = p.px = p.team ? 1.15 : -1.15; p.pz = p.z = z; p.vx = 0; p.vz = 1.55; p.face = Math.PI / 2; }); M.owner = null; Object.assign(M.b, { x: 0, px: 0, z: 0, pz: 0, y: R, py: R, vx: 0, vy: 0, vz: 0 }); draw(dt, 1);
 }
 
+// ---------- buttons and backup ----------
+const toLayout = back => () => { $('layok').onclick = () => { clearInput(); show(back); }; show('layout'); };
+$('laygo').onclick = toLayout('settings'); $('laygo2').onclick = toLayout('paused'); $('layreset').onclick = () => { cfg.pads = {}; cfg.size = 1; save(); syncAll(); placePads(); };
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(v => String(v).padStart(2, '0')).join('-'); }, nice = d => d ? new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'never';
+let loaded = null; const bak = (t, ask = false) => { $('bakmsg').textContent = t; $('bakask').classList.toggle('hide', !ask); $('bakrow').classList.toggle('hide', ask); };
+const bakFile = type => new File([pack(cfg, today())], `cage-five-backup-${today()}.${type === 'text/plain' ? 'txt' : 'json'}`, { type }), noted = () => { cfg.saved = today(); save(); bak(`Backup made today: ${summary(cfg)}.`); };
+$('bakgo').onclick = () => { let old = null; try { old = localStorage.getItem('cage5-before'); } catch {} $('bakundo').classList.toggle('hide', !old); $('bakshare').classList.toggle('hide', !navigator.canShare?.({ files: [bakFile('text/plain')] })); bak(`Now: ${summary(cfg)}. Last backup: ${nice(cfg.saved)}.`); show('backup'); };
+$('baksave').onclick = () => { const a = document.createElement('a'), f = bakFile('application/json'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); noted(); };
+$('bakshare').onclick = () => navigator.share({ files: [bakFile('text/plain')], title: 'Cage Five backup' }).then(noted, () => {});
+$('bakload').onclick = () => $('bakin').click(); $('bakback').onclick = () => show('settings'); $('bakno').onclick = () => { loaded = null; $('bakgo').onclick(); };
+$('bakin').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 2e6) return bak('This file is too large to be a backup.'); const r = unpack(await f.text()); if (r.error) return bak(r.error); loaded = r.data; bak(`Backup from ${nice(r.date)}: ${summary(r.data)}.${r.lost.length ? ` The ${r.lost.join(' and ')} in it is damaged and will be missing.` : ''} It replaces what is on this phone now: ${summary(cfg)}.`, true); };
+const swap = text => { try { localStorage.setItem('cage5-before', JSON.stringify(cfg)); localStorage.setItem('cage5', text); location.reload(); } catch { bak('The phone refused to store the data. Nothing was changed.'); } };
+$('bakyes').onclick = () => { if (loaded) swap(JSON.stringify({ ...loaded, help: cfg.help })); }; $('bakundo').onclick = () => { try { const o = localStorage.getItem('cage5-before'); if (o) swap(o); } catch {} };
+
 // ---------- team editor ----------
 function editor() {
   const swatch = (id, list, key) => $(id).replaceChildren(...list.map(c => { const b = el('button', 'sw'); b.style.background = c; b.setAttribute('aria-label', `${key} ${c}`); b.setAttribute('aria-pressed', cfg.team[key] === c); b.onclick = () => { cfg.team[key] = c; save(); dress(); editor(); }; return b; }));
@@ -206,7 +228,9 @@ $('play').onclick = () => start('friendly'); $('again').onclick = () => { const 
 $('goals').onclick = () => { reel = clips.slice(); nextClip(); }; $('sty').onclick = () => { cfg.style = (cfg.style + 1) % 3; save(); syncAll(); setStyle(); say(STYLES[cfg.style].name, '', 1, 1); }; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('back').onclick = () => menu();
 $('how').onclick = () => { after = null; show('help'); }; $('helpok').onclick = () => { cfg.help = 3; save(); const f = after; after = null; f ? f() : show('menu'); };
 const syncs = [], syncAll = () => syncs.forEach(f => f()), setStyle = () => { $('sty').textContent = STYLES[cfg.style].name; if (M.human) M.style[0] = cfg.style; };
-document.querySelectorAll('.row[data-k]').forEach(r => { const k = r.dataset.k, sync = () => r.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === +cfg[k])); r.onclick = e => { const b = e.target.closest('button'); if (!b) return; cfg[k] = +b.dataset.v; save(); syncAll(); setStyle(); audio(); if (k === 'gfx') { mirrorOk = true; quality = 2; resize(); } }; syncs.push(sync); sync(); });
+document.querySelectorAll('.row[data-k]').forEach(r => { const k = r.dataset.k, sync = () => r.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === +cfg[k])); r.onclick = e => { const b = e.target.closest('button'); if (!b) return; const was = cfg[k]; cfg[k] = +b.dataset.v; save(); syncAll(); setStyle(); audio(); if (k === 'size') placePads(); if (k === 'hand') { if (was !== cfg.hand) for (const i in cfg.pads) cfg.pads[i][0] = 1 - cfg.pads[i][0]; save(); placePads(); restStick(); } if (k === 'gfx') { mirrorOk = true; quality = 2; resize(); } }; syncs.push(sync); sync(); });
+// browsers only send a click for the first finger, so with a thumb on the stick these two react to the touch itself
+for (const i of ['pause', 'sty']) $(i).addEventListener('pointerdown', e => { if (!e.isPrimary) { e.preventDefault(); $(i).click(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); ac?.suspend?.(); } else if (state !== 'pause') ac?.resume?.(); });
 
 // ---------- replays: the last seconds are recorded as plain numbers and played back through the same drawing code ----------
@@ -269,7 +293,7 @@ function hud(force) {
   const who = M.ctrl && !pn && !sp && !party && state !== 'menu' ? nameOf(M.ctrl) : ''; if ($('who').textContent !== who) $('who').textContent = who;
   const att = pn ? pn.team === 0 : sp ? sp.team === 0 : M.owner ? M.owner.team === 0 : M.last === 0; if (att !== btnKey) { btnKey = att; $('bP').textContent = att ? 'Pass' : 'Switch'; $('bK').textContent = att ? 'Skill' : 'Keeper'; $('bS').textContent = att ? 'Shoot' : 'Tackle'; }
   if (att) { const l = held.bS !== null && slid || usePad && pad()?.curl ? 'Curl' : sp && sp.kind === 'corner' ? 'Cross' : 'Shoot'; if ($('bS').textContent !== l) $('bS').textContent = l; }
-  const hide = !!pn || !!sp || wait, lp = M.lastPass, two = !!M.oneTwo || !!(lp && M.time - lp.t < .5 && !M.owner); if ($('bK').classList.contains('hide') !== hide) { $('bK').classList.toggle('hide', hide); if (hide) press('bK', null); rects = null; }
+  const hide = !!pn || !!sp || wait, lp = M.lastPass, two = !!M.oneTwo || !!(lp && M.time - lp.t < M.tap && !M.owner); if ($('bK').classList.contains('hide') !== hide) { $('bK').classList.toggle('hide', hide); if (hide) press('bK', null); rects = null; }
   $('bP').classList.toggle('two', two); if (att && !pn) { const l = two ? 'One-two' : 'Pass'; if ($('bP').textContent !== l) $('bP').textContent = l; }
   rg.clearRect(0, 0, 264, 168); rg.fillStyle = 'rgba(27,20,48,.6)'; rg.fillRect(0, 0, 264, 168); rg.strokeStyle = 'rgba(255,247,234,.5)'; rg.lineWidth = 2; rg.strokeRect(1, 1, 262, 166); rg.beginPath(); rg.moveTo(132, 0); rg.lineTo(132, 168); rg.stroke();
   const X = x => 132 + x / HL * 124, Y = z => 84 + z / HW * 76, dot = (x, z, r, c) => { rg.fillStyle = c; rg.beginPath(); rg.arc(X(x), Y(z), r, 0, 7); rg.fill(); if (r === 7) { rg.strokeStyle = 'rgba(255,247,234,.75)'; rg.lineWidth = 1.5; rg.stroke(); } };
@@ -348,7 +372,7 @@ function frame(t) {
   if (state === 'play' && M.phase === 'goal') { celebrate += dt; if (pend && celebrate > 2.3) { pend = 0; replayGoal(); } }
   if (msgT > 0 && state !== 'pause' && (msgT -= dt) <= 0) $('msg').classList.remove('on');
   if (state === 'play' && raw < .2) { slow += raw; if (++n === 90) { if (slow / n > 1 / 45 && (quality > 1 || arena.wet)) { mirrorOk ? mirrorOk = false : quality = Math.max(1, quality - .35); resize(); } slow = n = 0; } }   // if the phone struggles, drop the reflections first, then resolution
-  if (state !== 'menu') hud(); draw(dt, acc * 60);
+  if (state !== 'menu' && !laying) hud(); draw(dt, acc * 60);
 }
 addEventListener('resize', resize); window.__c5 = { Car, seasonScreen, squad2, get walk() { return walk; }, get sky() { return sky; }, weather: w => arena.weather(w), arena, bodies, scene, cam, ren, cfg, save, cupScreen, Cup, get tie() { return tie; }, get rp() { return rp; }, runReplay, replayGoal, record, set celebrate(v) { celebrate = v; }, clearInput, get M() { return M; }, draw, hud, events, start, over, input, set state(s) { state = s; }, get state() { return state; } };
 dress(RIVALS[1 + Math.floor(Math.random() * 7)]); menu(); setStyle(); resize(); $('load').remove(); requestAnimationFrame(frame); Promise.all(['800 40px', '600 40px'].map(f => document.fonts.load(f + ' "Barlow Condensed"'))).then(() => dress(), () => {});
