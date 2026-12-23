@@ -23,3 +23,5 @@ Version 0.6.0: new graphics. `src/body.js` builds the players (one skinned mesh 
 Version 0.8.0: career with three divisions and player training (`src/career.js`), headers, volleys, curled shots, keeper rush, corners, free kicks with a wall, practice, records, weather, crowd chants, walk-outs, gamepad and goal videos (`src/extras.js`). `tools/situations.mjs`, `tools/play.mjs` and `tools/tour.mjs` measure and show them.
 
 Version 0.9.0: backup file for all progress (`src/save.js` checks every field on load), movable, resizable and mirrored buttons, curl and double-tap sensitivity. `tools/controls.mjs` tests them by touch.
+
+Version 1.0.0: transfers, reserves, youth players, ageing and growth (`src/market.js`). `tools/careers.mjs` simulates whole careers, `tools/transfers.mjs` walks through the screens.

@@ -24,7 +24,7 @@ export function kits(us, rival) {
 }
 export function cleanTeam(t) {
   const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, txt = (v, d) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 12) || d;
-  return { name: txt(t?.name, DEFAULT.name), shirt: hex(t?.shirt, DEFAULT.shirt), shorts: hex(t?.shorts, DEFAULT.shorts), names: DEFAULT.names.map((d, i) => txt(t?.names?.[i], d)), skills: DEFAULT.names.map((_, i) => [0, 1, 2, 3].map(k => { const v = Math.round(+t?.skills?.[i]?.[k]); return v >= 1 && v <= 10 ? v : 5; })) };
+  return { name: txt(t?.name, DEFAULT.name), shirt: hex(t?.shirt, DEFAULT.shirt), shorts: hex(t?.shorts, DEFAULT.shorts), names: DEFAULT.names.map((d, i) => txt(t?.names?.[i], d)), skills: DEFAULT.names.map((_, i) => [0, 1, 2, 3].map(k => { const v = Math.round(+t?.skills?.[i]?.[k]); return v >= 1 && v <= 10 ? v : 5; })), looks: DEFAULT.names.map((_, i) => { const v = t?.looks?.[i]; return Number.isInteger(v) && v >= 0 && v < 1000 ? v : i; }) };
 }
 
 // the player a team should be watched for, and what he is good at

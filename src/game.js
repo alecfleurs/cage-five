@@ -6,6 +6,7 @@ import * as Cup from './cup.js';
 import { buildArena, makeBall } from './arena.js';
 import { Body } from './body.js';
 import * as Car from './career.js';
+import * as Mk from './market.js';
 import { clean, pack, unpack, summary } from './save.js';
 import { pad, focusMove, makeCrowd, recorder } from './extras.js';
 import { newMotion, animate } from './pose.js';
@@ -13,7 +14,7 @@ import { newMotion, animate } from './pose.js';
 const $ = i => document.getElementById(i), hyp = Math.hypot, clamp = THREE.MathUtils.clamp;
 const stage = $('stage'), US = 0xff5a3c, THEM = 0xffd23f;
 let stored = null; try { stored = JSON.parse(localStorage.getItem('cage5') || 'null'); } catch {}
-const cfg = clean(stored);
+const cfg = clean(stored); if (cfg.car) Mk.upgrade(cfg.car, cfg.team);
 const save = () => { try { localStorage.setItem('cage5', JSON.stringify(cfg)); } catch {} };
 
 // ---------- scene ----------
@@ -25,7 +26,7 @@ let rival = RIVALS[4], worn = kits(cfg.team, rival);
 const squad = t => t ? rival : cfg.team, nameOf = p => squad(p.team).names[p.role];
 function dress(r = rival, away = false) {                            // put both teams in their kits, everywhere they show
   rival = r; worn = kits(cfg.team, r); const css = document.documentElement.style;
-  bodies.forEach((b, i) => b.paint(worn[i > 4 ? 1 : 0], [1, 4, 7, 11, 9][i % 5]));
+  bodies.forEach((b, i) => { b.setLook(i < 5 ? cfg.team.looks[i] : i); b.paint(worn[i > 4 ? 1 : 0], [1, 4, 7, 11, 9][i % 5]); });
   worn.forEach((w, i) => { css.setProperty('--k' + i, w.shirt); css.setProperty('--i' + i, inkOn(w.shirt)); tints[away ? 1 - i : i].set(w.shirt); });
   opp.material.color.set(worn[1].shirt); arena.fans(); arena.text(cfg.team.name, r.name, worn[0].shirt, worn[1].shirt, inkOn(worn[0].shirt), inkOn(worn[1].shirt));
   $('nA').textContent = cfg.team.name; $('nB').textContent = r.name;
@@ -112,7 +113,7 @@ const swell = v => { hype = Math.max(hype, v); };
 let state = 'menu', M = new Match({ human: false, length: 1e9, seed: Date.now() }), acc = 0, prev = 0, tm = 0, msgT = 0, shake = 0;
 const VIEW = 14, CLIP = 200; let buf = [], clips = [], rp = null, celebrate = 0;
 let tie = null, posing = false, walk = null, sky = 'clear', tasks = null;      // tie: the competition this match belongs to, 'cup' or 'season'
-const show = id => { posing = id === 'team'; laying = id === 'layout'; stage.classList.toggle('lay', laying); if (laying) { for (const i in PADS) $(i).classList.remove('hide'); $('touch').classList.remove('hide', 'pen', 'set'); $('bS').textContent = 'Shoot'; $('bP').textContent = 'Pass'; $('bK').textContent = 'Skill'; rects = null; btnKey = ''; } for (const i of ['menu', 'paused', 'over', 'help', 'cup', 'team', 'settings', 'season', 'squad', 'records', 'video', 'layout', 'backup']) $(i).classList.toggle('hide', i !== id); $('hud').classList.toggle('hide', !laying && (state === 'menu' || state === 'over')); };
+const show = id => { posing = id === 'team'; laying = id === 'layout'; stage.classList.toggle('lay', laying); if (laying) { for (const i in PADS) $(i).classList.remove('hide'); $('touch').classList.remove('hide', 'pen', 'set'); $('bS').textContent = 'Shoot'; $('bP').textContent = 'Pass'; $('bK').textContent = 'Skill'; rects = null; btnKey = ''; } for (const i of ['menu', 'paused', 'over', 'help', 'cup', 'team', 'settings', 'season', 'squad', 'records', 'video', 'layout', 'backup', 'market']) $(i).classList.toggle('hide', i !== id); $('hud').classList.toggle('hide', !laying && (state === 'menu' || state === 'over')); };
 const say = (a, b = '', t = 1.6, small = 0) => { const m = $('msg'); m.classList.toggle('sm', !!small); m.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } m.classList.add('on'); msgT = t; };
 let lock; const wake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else lock?.release(); } catch {} };
 function start(kind) {
@@ -122,7 +123,7 @@ function start(kind) {
   const any = Math.random(); sky = ['', 'clear', 'day', 'rain', 'snow'][cfg.weather] || (prac ? 'day' : any < .45 ? 'clear' : any < .75 ? 'day' : any < .92 ? 'rain' : 'snow'); arena.weather(sky); choir?.weather(sky === 'rain');
   arena.kitCheck = () => { if (sky === 'snow' && !cfg.weather && worn.some(w => w.shirt === '#ffffff')) { sky = 'clear'; arena.weather(sky); } };      // no white shirts on snow
   if (c) dress(RIVALS[Cup.opponent(c)]); else if (lg) dress(RIVALS[nx.opp], !nx.home); else { const o = RIVALS.filter(t => t && t !== rival); dress(o[Math.floor(Math.random() * o.length)]); }
-  arena.kitCheck(); M = new Match({ level: c ? Cup.strength(c) : lg ? Car.strength(lg) : prac ? 0 : cfg.level, rival: rival.style, length: prac ? 1e9 : cfg.mins * 60, seed: Date.now(), style: cfg.style, pens: !!c || !lg && !!cfg.pens, shootout: so, practice: prac, weather: sky, setPieces: !!cfg.sets, tap: [.34, .5, .75][cfg.tap], skills: [cfg.team.skills, lg ? Car.rivalSkills(lg, nx.opp) : rival.skills] }); const st = star({ ...rival, skills: M.P.slice(5).map(p => p.a.map(v => v * 5 + 5)) });
+  arena.kitCheck(); M = new Match({ level: c ? Cup.strength(c) : lg ? Car.strength(lg) : prac ? 0 : cfg.level, rival: rival.style, length: prac ? 1e9 : cfg.mins * 60, seed: Date.now(), style: cfg.style, pens: !!c || !lg && !!cfg.pens, shootout: so, practice: prac, weather: sky, setPieces: !!cfg.sets, tap: [.34, .5, .75][cfg.tap], skills: [Mk.matchSkills(cfg.car, cfg.team), lg ? Car.rivalSkills(lg, nx.opp) : rival.skills] }); const st = star({ ...rival, skills: M.P.slice(5).map(p => p.a.map(v => v * 5 + 5)) });
   tasks = prac ? { 'One-two': 0, 'Skill move': 0, 'Cross': 0, 'Header or volley': 0, 'Curled shot': 0, 'Goal': 0 } : null; showTasks(); M.tally = [];
   clearInput(); state = 'play'; acc = 0; tp.length = 0; buf = []; clips = []; rp = null; lastMode = ''; hudKey = ''; show(''); rects = null; hud(true); wake(1);
   $('quit').textContent = tie ? 'Leave (replay this match later)' : prac ? 'End practice' : 'Quit match';
@@ -142,7 +143,7 @@ function over() {
   const add = o => { for (const r of M.tally) { const n = cfg.team.names[r]; o[n] = (o[n] || 0) + 1; } }, R = cfg.rec; $('gain').textContent = '';
   if (!only) { const [u, v] = M.score, win = a > b; R.p++; R[win ? 'w' : a < b ? 'l' : 'd']++; R.gf += u; R.ga += v; R.streak = win ? R.streak + 1 : 0; R.best = Math.max(R.best, R.streak); if (win && (!R.big || u - v > R.big[0] - R.big[1])) R.big = [u, v, rival.name]; for (const r of [1, 2, 3, 4]) if (M.tally.filter(x => x === r).length >= 3) R.hat++; add(R.scorers); }
   if (tie === 'cup') { const c = cfg.cup; add(c.goals); if (Cup.finish(c, M.so ? [...M.score, ...pk] : [...M.score]) && Cup.over(c)) { cfg.won[c.level]++; if (cfg.car) { cfg.car.points += 5; $('gain').textContent = 'Cup won: 5 training points'; } } $('again').dataset.next = 'cup'; }
-  else if (tie === 'season') { const c = cfg.car; add(c.goals); const n = Car.play(c, ...M.score); $('gain').textContent = `${n} training point${n === 1 ? '' : 's'} earned`; $('again').dataset.next = 'season'; } else delete $('again').dataset.next; tie = null; save();
+  else if (tie === 'season') { const c = cfg.car; add(c.goals); const n = Car.play(c, ...M.score); const g = Mk.afterMatch(c, cfg.team, ...M.score); $('gain').textContent = [`${n} training point${n === 1 ? '' : 's'}, ${g.coins} coin${g.coins === 1 ? '' : 's'}`, ...g.better.map(b => `${b.n} improved: ${WHAT[b.k]} ${b.v}`)].join('  ·  '); $('again').dataset.next = 'season'; } else delete $('again').dataset.next; tie = null; save();
 }
 
 // ---------- cup ----------
@@ -167,24 +168,44 @@ $('cupnew').onclick = () => { if (!Cup.over(cfg.cup) && cfg.cup.round && !sure) 
 // ---------- season, squad, records ----------
 const team = i => i ? RIVALS[i] : cfg.team, nth = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 function seasonScreen() {
-  if (!cfg.car) { cfg.car = Car.newCareer(cfg.level); save(); navigator.storage?.persist?.().catch(() => {}); } const c = cfg.car, end = Car.done(c), rk = Car.ranking(c), pos = rk.findIndex(r => r.i === 0) + 1; scrap = 0;
+  if (!cfg.car) { cfg.car = Mk.upgrade(Car.newCareer(cfg.level), cfg.team); save(); navigator.storage?.persist?.().catch(() => {}); } const c = cfg.car, end = Car.done(c), rk = Car.ranking(c), pos = rk.findIndex(r => r.i === 0) + 1; scrap = 0;
   $('seat').textContent = end ? pos === 1 ? `Champions of the ${Car.DIVS[c.div]}!` : `You finished ${nth(pos)}` : `Match ${c.rd + 1} of 14: ${Car.next(c).home ? '' : 'away to '}${Car.next(c).home ? 'home to ' : ''}${team(Car.next(c).opp).name}`;
   const st = !end && star({ ...team(Car.next(c).opp), skills: Car.rivalSkills(c, Car.next(c).opp) }); $('seas').textContent = `${Car.DIVS[c.div]}  ·  Season ${c.season}  ·  ${['Easy', 'Normal', 'Hard'][c.level]}` + (st ? `  ·  Watch ${st.name}, strong in ${st.what}` : '') + (end && (!cfg.saved || Date.now() - new Date(cfg.saved) > 2.6e9) ? '  ·  Tip: back up your career in Settings' : '');
   const row = (cells, cls) => { const t = el('tr', cls); cells.forEach(x => { const d = el('td'); x instanceof Node ? d.append(x) : d.textContent = x; t.append(d); }); return t; }, name = i => { const s = el('span', 'nm'), d = el('i'); d.style.background = team(i).shirt; s.append(d, team(i).name); return s; };
   $('table').replaceChildren(row(['', 'Team', 'P', 'W', 'D', 'L', 'Goals', 'Pts'], 'hd'), ...rk.map(({ i, t }, k) => row([k + 1, name(i), t[0], t[1], t[2], t[3], `${t[4]}-${t[5]}`, t[6]], (i ? '' : 'me ') + (k < 2 && c.div < 2 ? 'up' : k > 5 && c.div ? 'dn' : k === 0 ? 'up' : ''))));
-  const top = Object.entries(c.goals).sort((a, b) => b[1] - a[1])[0]; $('sside').replaceChildren(...(c.last.length ? [el('b', '', 'Last results'), ...c.last.map(([h, a, x, y]) => el('p', h && a ? '' : 'me', `${team(h).name} ${x}-${y} ${team(a).name}`))] : [el('b', '', 'How it works'), el('p', '', c.div < 2 ? 'The top two go up.' : 'Top league: win it.'), el('p', '', c.div ? 'The bottom two go down.' : 'Nobody goes down from here.'), el('p', '', 'Wins earn training points for your squad.')]), ...(top ? [el('p', '', `Your top scorer: ${top[0]}, ${top[1]}`)] : []), ...(c.hist.length && !c.last.length ? c.hist.slice(-3).map(h => el('p', '', `Season ${h.season}: ${nth(h.pos)}, ${Car.DIVS[h.div]}`)) : []));
-  $('seaplay').textContent = end ? 'Next season' : 'Play match'; $('squadgo').textContent = c.points ? `Train squad (${c.points})` : 'Squad'; $('seanew').textContent = 'New career'; if (end && pos === 1) swell(1.6); show('season');
+  const top = Object.entries(c.goals).sort((a, b) => b[1] - a[1])[0]; $('sside').replaceChildren(...(c.last.length ? [el('b', '', 'Last results'), ...c.last.map(([h, a, x, y]) => el('p', h && a ? '' : 'me', `${team(h).name} ${x}-${y} ${team(a).name}`))] : [el('b', '', 'How it works'), el('p', '', c.div < 2 ? 'The top two go up.' : 'Top league: win it.'), el('p', '', c.div ? 'The bottom two go down.' : 'Nobody goes down from here.'), el('p', '', 'Results earn training points and coins for transfers.')]), ...(top ? [el('p', '', `Your top scorer: ${top[0]}, ${top[1]}`)] : []), ...(c.hist.length && !c.last.length ? c.hist.slice(-3).map(h => el('p', '', `Season ${h.season}: ${nth(h.pos)}, ${Car.DIVS[h.div]}`)) : []));
+  $('seaplay').textContent = end ? 'Next season' : 'Play match'; $('squadgo').textContent = c.points ? `Train squad (${c.points})` : 'Squad'; $('mkgo').textContent = `Transfers (${c.coins})`; $('mkgo').classList.toggle('new', !!c.youth); $('seanew').textContent = 'New career'; if (end && pos === 1) swell(1.6); show('season');
 }
 let scrap = 0; $('seasongo').onclick = () => { audio(); seasonScreen(); }; $('seaback').onclick = () => menu();
-$('seaplay').onclick = () => { const c = cfg.car; if (!Car.done(c)) return start('season'); const e = Car.endSeason(c); save(); seasonScreen(); $('seat').textContent = e.move > 0 ? `Promoted to the ${Car.DIVS[c.div]}!` : e.move < 0 ? `Down to the ${Car.DIVS[c.div]}` : `Season ${c.season} begins`; if (e.bonus) $('seas').textContent += `  ·  ${e.bonus} bonus training points`; };
-$('seanew').onclick = () => { if (!scrap) { scrap = 1; $('seanew').textContent = 'Tap again: progress and training are lost'; return; } cfg.car = Car.newCareer(cfg.level); cfg.team.skills = cleanTeam({}).skills; save(); seasonScreen(); };
-let from = 'menu';
-function squad2() {
-  const c = cfg.car; $('sqp').textContent = c ? `${c.points} training points. Earn more in season matches.` : 'Start a career to earn training points.';
-  $('sqt').replaceChildren(...[['', '', ...['Pace', 'Passing', 'Shooting', 'Defending']]].map(r => { const t = el('tr', 'hd'); r.forEach(x => t.append(el('td', '', x))); return t; }), ...cfg.team.skills.map((s, i) => { const t = el('tr'); t.append(el('td', '', cfg.team.names[i]), el('td', 'rl', ROLES[i])); s.forEach((v, k) => { const d = el('td'), b = el('button', 'sk'), bar = el('i'), cost = COST(v); bar.style.width = v * 10 + '%'; b.append(bar, el('span', '', (i === 0 && k === 3 ? 'Goal ' : '') + v), el('em', '', v < 10 ? `+${cost}` : 'max')); b.disabled = !c || v >= 10 || cost > c.points; b.setAttribute('aria-label', `${cfg.team.names[i]} ${['pace', 'passing', 'shooting', 'defending'][k]} ${v}, next point costs ${cost}`); b.onclick = () => { if (Car.train(c, cfg.team.skills, i, k)) { save(); tone(520, 780, .12, .12, 'triangle'); squad2(); } }; d.append(b); t.append(d); }); return t; }));
-  show('squad');
+$('seaplay').onclick = () => { const c = cfg.car; if (!Car.done(c)) return start('season'); const e = Car.endSeason(c), a = Mk.afterSeason(c, cfg.team, e.pos); save(); seasonScreen(); $('seat').textContent = e.move > 0 ? `Promoted to the ${Car.DIVS[c.div]}!` : e.move < 0 ? `Down to the ${Car.DIVS[c.div]}` : `Season ${c.season} begins`; $('seas').textContent = [`Prize: ${a.prize} coins${e.bonus ? ` and ${e.bonus} training points` : ''}`, `${a.youth.n}, ${a.youth.age}, comes up from the youth team`, ...(a.slower.length ? ['Getting older: ' + [...new Set(a.slower.map(q => q.n))].join(', ')] : [])].join('  ·  '); };
+$('seanew').onclick = () => { if (!scrap) { scrap = 1; $('seanew').textContent = 'Tap again: progress and training are lost'; return; } cfg.team.skills = cleanTeam({}).skills; cfg.car = Mk.upgrade(Car.newCareer(cfg.level), cfg.team); save(); seasonScreen(); };
+const WHAT = ['pace', 'passing', 'shooting', 'defending'], HEADS = ['Pace', 'Passing', 'Shooting', 'Defending'], stars = p => p.age < Mk.YOUNG ? ' ' + '\u2605'.repeat(p.tal) : '';
+let from = 'menu', sel = null;                         // sel: the player tapped first when changing places, 0-4 starters, 5-7 reserves
+const who = i => i < 5 ? cfg.team.names[i] : cfg.car.bench[i - 5].n;
+function trade(i) {
+  const c = cfg.car; if (sel === null || sel === i) { sel = sel === i ? null : i; return squad2(); } const a = Math.min(sel, i), b = Math.max(sel, i); sel = null;
+  if (b < 5) Mk.move(c, cfg.team, a, b); else if (a < 5) Mk.swap(c, cfg.team, a, b - 5); else [c.bench[a - 5], c.bench[b - 5]] = [c.bench[b - 5], c.bench[a - 5]]; save(); dress(); tone(420, 560, .1, .1, 'triangle'); squad2();
 }
-$('squadgo').onclick = () => { from = 'season'; squad2(); }; $('sqgo').onclick = () => { from = 'menu'; $('team').contains(document.activeElement) && document.activeElement.blur(); squad2(); }; $('sqback').onclick = () => { if (from === 'season') seasonScreen(); else { editor(); show('team'); } };
+function squad2() {
+  const c = cfg.car, men = [...cfg.team.names.map((n, i) => c ? Mk.starter(c, cfg.team, i) : { n, s: cfg.team.skills[i] }), ...(c ? c.bench : [])]; if (sel >= men.length) sel = null;
+  $('sqp').textContent = !c ? 'Start a career to train players and sign new ones.' : sel !== null ? `Now tap the player who changes places with ${who(sel)}.` : `${c.points} training points. Tap a name to change places. Stars show talent: young players who start get better by themselves.`;
+  const head = el('tr', 'hd'); ['', '', ...HEADS].forEach(x => head.append(el('td', '', x)));
+  $('sqt').replaceChildren(head, ...men.map((p, i) => {
+    const t = el('tr', i > 4 ? 'res' : ''), d0 = el('td'), nb = el('button', 'pl' + (sel === i ? ' on' : ''), p.n), role = el('td', 'rl', i < 5 ? ROLES[i] : 'Reserve'); if (c) role.append(el('br'), el('small', '', `${p.gk && i ? 'keeper, ' : ''}${p.age}${stars(p)}${i === 0 && !p.gk ? ', no keeper' : ''}`));
+    nb.disabled = !c; nb.onclick = () => trade(i); d0.append(nb); t.append(d0, role);
+    p.s.forEach((v, k) => { const d = el('td'), b = el('button', 'sk'), bar = el('i'), cost = COST(v); bar.style.width = v * 10 + '%'; b.append(bar, el('span', '', (p.gk && k === 3 || !c && i === 0 && k === 3 ? 'Goal ' : '') + v), el('em', '', v < 10 ? `+${cost}` : 'max')); b.disabled = !c || v >= 10 || cost > c.points; b.setAttribute('aria-label', `${p.n} ${WHAT[k]} ${v}, next point costs ${cost}`); b.onclick = () => { if (Car.train(c, [p.s], 0, k)) { save(); tone(520, 780, .12, .12, 'triangle'); squad2(); } }; d.append(b); t.append(d); });
+    return t; })); $('mkgo2').classList.toggle('hide', !c); show('squad');
+}
+function market(note = '') {
+  const c = cfg.car, full = c.bench.length >= Mk.BENCH; $('mkt').textContent = `Transfers: ${c.coins} coins`; $('mkp').textContent = note || (full ? 'Your three reserve places are full. Sell someone to sign a new player.' : 'New players arrive after every second match. A signing starts as a reserve; put him in the team under Squad.');
+  const head = el('tr', 'hd'); ['Player', '', ...HEADS, ''].forEach(x => head.append(el('td', '', x)));
+  const line = (p, tag, label, off, act, cls = 'o') => { const t = el('tr'), b = el('button', cls, label); b.disabled = off; b.onclick = act; const d = el('td'); d.append(b); t.append(el('td', 'nmx', p.n), el('td', 'rl', `${tag}${Mk.kind(p)}, ${p.age}${stars(p)}`), ...p.s.map((v, k) => { const q = el('td', 'nb' + (v > 7 ? ' hi' : v < 4 ? ' lo' : ''), v); return q; }), d); return t; }, part = x => { const t = el('tr', 'hd'), d = el('td', '', x); d.colSpan = 7; t.append(d); return t; };
+  const done = n => { save(); tone(520, 880, .16, .12, 'triangle'); market(n); };
+  $('mktab').replaceChildren(head, ...(c.youth ? [line(c.youth, 'Youth, ', 'Sign free', full, () => { const n = c.youth.n; if (Mk.signYouth(c)) done(`${n} joins from the youth team.`); }, 'go')] : []), ...c.market.map((p, k) => line(p, '', `Buy ${Mk.price(p)}`, full || Mk.price(p) > c.coins, () => { if (Mk.buy(c, k)) done(`${p.n} joins your reserves.`); })), part(c.bench.length ? 'Your reserves' : 'You have no reserves. Only reserves can be sold.'), ...c.bench.map((p, k) => line(p, '', sure2 === p ? `Sure? Sell ${Mk.sale(p)}` : `Sell ${Mk.sale(p)}`, false, () => { if (sure2 !== p) { sure2 = p; return market(); } sure2 = null; if (Mk.sell(c, k)) done(`${p.n} leaves for ${Mk.sale(p)} coins.`); })));
+  show('market');
+}
+let sure2 = null; $('mkgo').onclick = $('mkgo2').onclick = () => { sel = sure2 = null; market(); }; $('mksq').onclick = () => { sel = null; squad2(); }; $('mkback').onclick = () => seasonScreen();
+$('squadgo').onclick = () => { from = 'season'; sel = null; squad2(); }; $('sqgo').onclick = () => { from = 'menu'; sel = null; $('team').contains(document.activeElement) && document.activeElement.blur(); squad2(); }; $('sqback').onclick = () => { if (from === 'season') seasonScreen(); else { editor(); show('team'); } };
 $('recgo').onclick = () => {
   const r = cfg.rec, c = cfg.car, best = c && [...c.hist].sort((a, b) => b.div - a.div || a.pos - b.pos)[0], top = Object.entries(r.scorers).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const rows = [['Matches', r.p], ['Won, drawn, lost', `${r.w}, ${r.d}, ${r.l}`], ['Goals', `${r.gf} scored, ${r.ga} let in`], ['Winning run', `${r.streak} now, ${r.best} best`], ['Biggest win', r.big ? `${r.big[0]}-${r.big[1]} v ${r.big[2]}` : 'none yet'], ['Hat-tricks', r.hat], ['Cups won', `Easy ${cfg.won[0]}, Normal ${cfg.won[1]}, Hard ${cfg.won[2]}`], ['Best season', best ? `${nth(best.pos)}, ${Car.DIVS[best.div]}` : 'none finished yet']];
@@ -223,7 +244,7 @@ function editor() {
   const wire = (e, get, set) => { e.value = get(); e.oninput = () => { if (e.value.trim()) { set(e.value); save(); $('nA').textContent = cfg.team.name; } }; e.onblur = () => { cfg.team = cleanTeam(cfg.team); save(); e.value = get(); setTimeout(() => { if (!/INPUT/.test(document.activeElement?.tagName)) $('team').classList.remove('typing'); resize(); }, 350); }; e.onfocus = () => { $('team').classList.add('typing'); setTimeout(() => e.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250); }; e.onkeydown = k => { if (k.key === 'Enter') e.blur(); }; };
   wire($('tname'), () => cfg.team.name, v => cfg.team.name = v); ROLES.forEach((_, i) => wire($('pn' + i), () => cfg.team.names[i], v => cfg.team.names[i] = v));
 }
-$('teamgo').onclick = () => { editor(); show('team'); }; $('teamok').onclick = () => { document.activeElement?.blur?.(); menu(); }; $('teamreset').onclick = () => { cfg.team = cleanTeam({ ...DEFAULT, skills: cfg.team.skills }); save(); dress(); editor(); };
+$('teamgo').onclick = () => { editor(); show('team'); }; $('teamok').onclick = () => { document.activeElement?.blur?.(); menu(); }; $('teamreset').onclick = () => { cfg.team = cleanTeam({ ...DEFAULT, skills: cfg.team.skills, looks: cfg.team.looks }); save(); dress(); editor(); };
 $('play').onclick = () => start('friendly'); $('again').onclick = () => { const to = $('again').dataset.next; if (to) { menu(to); to === 'cup' ? cupScreen() : seasonScreen(); } else start(M.time < 1 ? 'shootout' : 'friendly'); }; $('shootout').onclick = () => start('shootout'); $('practice').onclick = () => start('practice'); $('setgo').onclick = () => show('settings'); $('setok').onclick = () => show('menu');
 $('goals').onclick = () => { reel = clips.slice(); nextClip(); }; $('sty').onclick = () => { cfg.style = (cfg.style + 1) % 3; save(); syncAll(); setStyle(); say(STYLES[cfg.style].name, '', 1, 1); }; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('back').onclick = () => menu();
 $('how').onclick = () => { after = null; show('help'); }; $('helpok').onclick = () => { cfg.help = 3; save(); const f = after; after = null; f ? f() : show('menu'); };
@@ -374,5 +395,5 @@ function frame(t) {
   if (state === 'play' && raw < .2) { slow += raw; if (++n === 90) { if (slow / n > 1 / 45 && (quality > 1 || arena.wet)) { mirrorOk ? mirrorOk = false : quality = Math.max(1, quality - .35); resize(); } slow = n = 0; } }   // if the phone struggles, drop the reflections first, then resolution
   if (state !== 'menu' && !laying) hud(); draw(dt, acc * 60);
 }
-addEventListener('resize', resize); window.__c5 = { Car, seasonScreen, squad2, get walk() { return walk; }, get sky() { return sky; }, weather: w => arena.weather(w), arena, bodies, scene, cam, ren, cfg, save, cupScreen, Cup, get tie() { return tie; }, get rp() { return rp; }, runReplay, replayGoal, record, set celebrate(v) { celebrate = v; }, clearInput, get M() { return M; }, draw, hud, events, start, over, input, set state(s) { state = s; }, get state() { return state; } };
+addEventListener('resize', resize); window.__c5 = { Mk, market, Car, seasonScreen, squad2, get walk() { return walk; }, get sky() { return sky; }, weather: w => arena.weather(w), arena, bodies, scene, cam, ren, cfg, save, cupScreen, Cup, get tie() { return tie; }, get rp() { return rp; }, runReplay, replayGoal, record, set celebrate(v) { celebrate = v; }, clearInput, get M() { return M; }, draw, hud, events, start, over, input, set state(s) { state = s; }, get state() { return state; } };
 dress(RIVALS[1 + Math.floor(Math.random() * 7)]); menu(); setStyle(); resize(); $('load').remove(); requestAnimationFrame(frame); Promise.all(['800 40px', '600 40px'].map(f => document.fonts.load(f + ' "Barlow Condensed"'))).then(() => dress(), () => {});

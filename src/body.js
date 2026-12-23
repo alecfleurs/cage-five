@@ -54,11 +54,18 @@ const shade = (h, k) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2
 const light = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return c[0] * .3 + c[1] * .59 + c[2] * .11 > 140; };
 export class Body {
   constructor(i) {
-    this.i = i; const k = [0, 3, 1, 4, 2, 1, 2, 0, 3, 4][i]; this.skin = SKIN[[0, 2, 4, 1, 3, 4, 3, 0, 1, 2][i]]; this.hair = HAIR[[1, 2, 0, 3, 2, 0, 2, 3, 4, 1][i]]; this.cut = CUT[k]; this.beard = [0, 1, 0, 1, 0, 1, 0, 0, 1, 0][i];
+    this.i = i; this.setLook(i);
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = TX; this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
     this.bones = BONES.map(() => new THREE.Bone()); BONES.forEach(([p, x, y, z], j) => { const o = p < 0 ? [0, 0, 0, 0] : BONES[p]; this.bones[j].position.set(x - o[1], y - o[2], z - o[3]); if (p >= 0) this.bones[p].add(this.bones[j]); });
     this.mesh = new THREE.SkinnedMesh(geometry(this.cut), new THREE.MeshStandardMaterial({ map: this.tex, roughness: .72, metalness: 0, envMapIntensity: .8 })); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.add(this.bones[0]);
     this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.bones)); this.root = new THREE.Group(); this.root.scale.setScalar([1.07, 1.05, 1.02, 1.03, 1.06][i % 5]); this.root.add(this.mesh);
+  }
+  // 0-9 are the original ten men, higher numbers give every signing his own skin, hair and beard
+  setLook(l) {
+    if (l === this.l) return; this.l = l; const d = (n, m) => Math.floor(l / n) % m;
+    if (l < 10) { this.skin = SKIN[[0, 2, 4, 1, 3, 4, 3, 0, 1, 2][l]]; this.hair = HAIR[[1, 2, 0, 3, 2, 0, 2, 3, 4, 1][l]]; this.cut = CUT[[0, 3, 1, 4, 2, 1, 2, 0, 3, 4][l]]; this.beard = [0, 1, 0, 1, 0, 1, 0, 0, 1, 0][l]; }
+    else { this.skin = SKIN[l % 5]; this.hair = HAIR[l % 5 === 2 || l % 5 === 3 ? [0, 2, 2, 0, 2][d(5, 5)] : d(5, 5)]; this.cut = CUT[d(25, 5)]; this.beard = d(125, 3) === 0 ? 1 : 0; }
+    if (this.mesh) this.mesh.geometry = geometry(this.cut);
   }
   paint({ shirt, shorts, gk }, num) {
     const g = this.cv.getContext('2d'), keep = this.i % 5 === 0, top = keep ? gk : shirt, trim = keep ? '#1b1b22' : shorts === shirt ? (light(shirt) ? '#1b1b22' : '#ffffff') : shorts, box = (r, c) => { g.fillStyle = c; g.fillRect(REG[r][0] - 4, REG[r][1] - 2, REG[r][2] + 8, REG[r][3] + 4); }; g.fillStyle = shorts; g.fillRect(0, 0, TX, TX);
