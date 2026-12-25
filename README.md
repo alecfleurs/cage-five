@@ -25,3 +25,5 @@ Version 0.8.0: career with three divisions and player training (`src/career.js`)
 Version 0.9.0: backup file for all progress (`src/save.js` checks every field on load), movable, resizable and mirrored buttons, curl and double-tap sensitivity. `tools/controls.mjs` tests them by touch.
 
 Version 1.0.0: transfers, reserves, youth players, ageing and growth (`src/market.js`). `tools/careers.mjs` simulates whole careers, `tools/transfers.mjs` walks through the screens.
+
+Version 1.1.0: substitutions and tiredness, progress for every player from minutes and goals, season objectives (`src/objectives.js`), trophy room and ceremony (`src/trophies.js`). `tools/glory.mjs` and `tools/paths.mjs` walk through them.

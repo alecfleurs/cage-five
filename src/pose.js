@@ -73,7 +73,8 @@ export function animate(m, p, dt, t, o = {}) {
   if (p.kick > m.was + .02) m.kt = 0; m.was = p.kick > 0 ? p.kick : 0; m.kt += dt;
   if (!a && m.kt < .42) { let i = 0; while (i < 2 && KICK[i + 1][0] < m.kt) i++; const f = ease((m.kt - KICK[i][0]) / (KICK[i + 1][0] - KICK[i][0])), e = m.act; e.set(KICK[i][1]); blend(e, KICK[i + 1][1], f); a = e; w = 1 - ease((m.kt - .26) / .16); rate = 40; }
   if (!a && o.party) { const e = m.act, j = Math.abs(Math.sin(t * 6.5 + (m.id || 0) * 1.7)); a = e; e.set(g); rate = 10; w = 1;
-    if (o.scorer) { e[J.rArm] = e[J.lArm] = .15; e[J.rArmOut] = e[J.lArmOut] = 1.45; e[J.rElbow] = e[J.lElbow] = .12; e[J.sLean] = -.05; e[J.hPitch] = .2; }
+    if (o.lift !== undefined) { const u = ease(o.lift); e[J.rArm] = e[J.lArm] = mix(.75, 2.86, u); e[J.rArmOut] = e[J.lArmOut] = mix(-.1, -.12, u); e[J.rElbow] = e[J.lElbow] = mix(1.25, .12, u); e[J.hPitch] = .12 * u; e[J.sLean] = -.06 * u; }
+    else if (o.scorer) { e[J.rArm] = e[J.lArm] = .15; e[J.rArmOut] = e[J.lArmOut] = 1.45; e[J.rElbow] = e[J.lElbow] = .12; e[J.sLean] = -.05; e[J.hPitch] = .2; }
     else { e[J.rArm] = e[J.lArm] = 2.75 + j * .2; e[J.rArmOut] = e[J.lArmOut] = .15; e[J.rElbow] = e[J.lElbow] = .3; if (m.v < 1.5) e[J.y] += j * .3; } }
   if (a) { if (m.w < .01) m.last = m.last || new Float32Array(NJ), m.last.set(a); m.w += (w - m.w) * k(rate); blend(m.last, a, k(rate * 1.6)); } else m.w += (0 - m.w) * k(11);
   if (m.w > .005 && m.last) blend(g, m.last, m.w); else m.w = 0;

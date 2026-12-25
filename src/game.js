@@ -7,6 +7,8 @@ import { buildArena, makeBall } from './arena.js';
 import { Body } from './body.js';
 import * as Car from './career.js';
 import * as Mk from './market.js';
+import { text as goalText, count as countGoals, pick as pickGoals } from './objectives.js';
+import { KINDS, makeTrophy, makeConfetti } from './trophies.js';
 import { clean, pack, unpack, summary } from './save.js';
 import { pad, focusMove, makeCrowd, recorder } from './extras.js';
 import { newMotion, animate } from './pose.js';
@@ -15,6 +17,7 @@ const $ = i => document.getElementById(i), hyp = Math.hypot, clamp = THREE.MathU
 const stage = $('stage'), US = 0xff5a3c, THEM = 0xffd23f;
 let stored = null; try { stored = JSON.parse(localStorage.getItem('cage5') || 'null'); } catch {}
 const cfg = clean(stored); if (cfg.car) Mk.upgrade(cfg.car, cfg.team);
+const fairGoals = () => { const c = cfg.car; if (c && !cfg.sets && c.obj.some(o => o.id === 'dead' && !o.done)) c.obj = c.obj.every(o => !o.v) ? pickGoals(c, Math.random, false) : c.obj.filter(o => o.id !== 'dead' || o.done); };      // no free kick objective with set pieces off
 const save = () => { try { localStorage.setItem('cage5', JSON.stringify(cfg)); } catch {} };
 
 // ---------- scene ----------
@@ -23,7 +26,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, .3, 26
 const tints = [US, THEM, 0xf2efe6, 0x4a5a8c, 0x2f6f6a, 0x8c3f55].map(c => new THREE.Color(c)), arena = buildArena(ren, scene, tints);
 const bodies = Array.from({ length: 10 }, (_, i) => { const b = new Body(i); scene.add(b.root); return b; }), men = bodies.map((_, i) => Object.assign(newMotion(i), { id: i }));
 let rival = RIVALS[4], worn = kits(cfg.team, rival);
-const squad = t => t ? rival : cfg.team, nameOf = p => squad(p.team).names[p.role];
+const squad = t => t ? rival : cfg.team, nameOf = p => p.team ? M.rivals?.[p.role] ?? rival.names[p.role] : M.crew?.[M.on[p.role]]?.n ?? cfg.team.names[p.role], SHIRTNO = [1, 4, 7, 11, 9, 12, 14, 17];
 function dress(r = rival, away = false) {                            // put both teams in their kits, everywhere they show
   rival = r; worn = kits(cfg.team, r); const css = document.documentElement.style;
   bodies.forEach((b, i) => { b.setLook(i < 5 ? cfg.team.looks[i] : i); b.paint(worn[i > 4 ? 1 : 0], [1, 4, 7, 11, 9][i % 5]); });
@@ -63,7 +66,7 @@ function placePads() {
 const zones = () => rects ||= ['bS', 'bP', 'bR', 'bK'].filter(i => $(i).offsetWidth).map(i => { const e = $(i); return [i, e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth / 2]; });
 const press = (i, id) => { held[i] = id; $(i).classList.toggle('on', id !== null); };
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('button,input,video')) return; if (walk) { walk.t = 99; return; } if (rp) { rp.skip = true; return; }
+  if (e.target.closest('button,input,video')) return; if (cer) return endCeremony(); if (walk) { walk.t = 99; return; } if (rp) { rp.skip = true; return; }
   if (laying) { const [x, y] = pt(e); for (const [i, cx, cy, q] of zones()) if (hyp(x - cx, y - cy) < q + 6) { drag = { id: e.pointerId, b: i, dx: cx - x, dy: cy - y }; press(i, e.pointerId); return; } return; }
   if (state !== 'play' || e.target.closest('button')) return; e.preventDefault(); const [x, y] = pt(e);
   if (e.pointerType === 'mouse' && e.button) return;
@@ -83,7 +86,7 @@ const lift = e => { if (drag && e.pointerId === drag.id) { drag = null; save(); 
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 const clearInput = () => { stick = null; restStick(); for (const i in held) press(i, null); for (const k in keys) keys[k] = 0; };
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (rp && !e.repeat) rp.skip = true; if (walk) walk.t = 99; if (state !== 'play' && /^Arrow/.test(e.code)) { e.preventDefault(); focusMove(e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0, e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0, turned); } keys[e.code] = 1; if (state === 'play' && /Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'KeyP' && !e.repeat) state === 'play' ? pause() : state === 'pause' && resume(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (rp && !e.repeat) rp.skip = true; if (cer && !e.repeat) endCeremony(); if (walk) walk.t = 99; if (state !== 'play' && /^Arrow/.test(e.code)) { e.preventDefault(); focusMove(e.code === 'ArrowRight' ? 1 : e.code === 'ArrowLeft' ? -1 : 0, e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0, turned); } keys[e.code] = 1; if (state === 'play' && /Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'KeyP' && !e.repeat) state === 'play' ? pause() : state === 'pause' && resume(); });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 function input() {
   let x = (keys.ArrowRight || keys.KeyD || 0) - (keys.ArrowLeft || keys.KeyA || 0), z = (keys.ArrowDown || keys.KeyS || 0) - (keys.ArrowUp || keys.KeyW || 0); const m = hyp(x, z); if (m > 1) { x /= m; z /= m; }
@@ -112,8 +115,8 @@ const swell = v => { hype = Math.max(hype, v); };
 // ---------- flow ----------
 let state = 'menu', M = new Match({ human: false, length: 1e9, seed: Date.now() }), acc = 0, prev = 0, tm = 0, msgT = 0, shake = 0;
 const VIEW = 14, CLIP = 200; let buf = [], clips = [], rp = null, celebrate = 0;
-let tie = null, posing = false, walk = null, sky = 'clear', tasks = null;      // tie: the competition this match belongs to, 'cup' or 'season'
-const show = id => { posing = id === 'team'; laying = id === 'layout'; stage.classList.toggle('lay', laying); if (laying) { for (const i in PADS) $(i).classList.remove('hide'); $('touch').classList.remove('hide', 'pen', 'set'); $('bS').textContent = 'Shoot'; $('bP').textContent = 'Pass'; $('bK').textContent = 'Skill'; rects = null; btnKey = ''; } for (const i of ['menu', 'paused', 'over', 'help', 'cup', 'team', 'settings', 'season', 'squad', 'records', 'video', 'layout', 'backup', 'market']) $(i).classList.toggle('hide', i !== id); $('hud').classList.toggle('hide', !laying && (state === 'menu' || state === 'over')); };
+let tie = null, posing = false, walk = null, sky = 'clear', tasks = null, rooming = false, cer = null, glory = null;      // cer: the running ceremony, glory: a trophy just won. tie: the competition this match belongs to, 'cup' or 'season'
+const show = id => { posing = id === 'team'; rooming = id === 'room'; laying = id === 'layout'; stage.classList.toggle('lay', laying); if (laying) { for (const i in PADS) $(i).classList.remove('hide'); $('touch').classList.remove('hide', 'pen', 'set'); $('bS').textContent = 'Shoot'; $('bP').textContent = 'Pass'; $('bK').textContent = 'Skill'; rects = null; btnKey = ''; } for (const i of ['menu', 'paused', 'over', 'help', 'cup', 'team', 'settings', 'season', 'squad', 'records', 'video', 'layout', 'backup', 'market', 'subs', 'room']) $(i).classList.toggle('hide', i !== id); $('hud').classList.toggle('hide', !laying && (state === 'menu' || state === 'over')); };
 const say = (a, b = '', t = 1.6, small = 0) => { const m = $('msg'); m.classList.toggle('sm', !!small); m.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } m.classList.add('on'); msgT = t; };
 let lock; const wake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else lock?.release(); } catch {} };
 function start(kind) {
@@ -124,27 +127,66 @@ function start(kind) {
   arena.kitCheck = () => { if (sky === 'snow' && !cfg.weather && worn.some(w => w.shirt === '#ffffff')) { sky = 'clear'; arena.weather(sky); } };      // no white shirts on snow
   if (c) dress(RIVALS[Cup.opponent(c)]); else if (lg) dress(RIVALS[nx.opp], !nx.home); else { const o = RIVALS.filter(t => t && t !== rival); dress(o[Math.floor(Math.random() * o.length)]); }
   arena.kitCheck(); M = new Match({ level: c ? Cup.strength(c) : lg ? Car.strength(lg) : prac ? 0 : cfg.level, rival: rival.style, length: prac ? 1e9 : cfg.mins * 60, seed: Date.now(), style: cfg.style, pens: !!c || !lg && !!cfg.pens, shootout: so, practice: prac, weather: sky, setPieces: !!cfg.sets, tap: [.34, .5, .75][cfg.tap], skills: [Mk.matchSkills(cfg.car, cfg.team), lg ? Car.rivalSkills(lg, nx.opp) : rival.skills] }); const st = star({ ...rival, skills: M.P.slice(5).map(p => p.a.map(v => v * 5 + 5)) });
-  tasks = prac ? { 'One-two': 0, 'Skill move': 0, 'Cross': 0, 'Header or volley': 0, 'Curled shot': 0, 'Goal': 0 } : null; showTasks(); M.tally = [];
+  tasks = prac ? { 'One-two': 0, 'Skill move': 0, 'Cross': 0, 'Header or volley': 0, 'Curled shot': 0, 'Goal': 0 } : null; showTasks(); M.tally = []; M.rivals = [...rival.names]; M.f = { heads: 0, volleys: 0, curls: 0, sets: 0, tricks: 0, subGoals: 0 }; M.at = 0; M.on = [0, 1, 2, 3, 4];
+  M.crew = [...cfg.team.names.map((n, i) => cfg.car ? Mk.starter(cfg.car, cfg.team, i) : { n, s: cfg.team.skills[i], look: cfg.team.looks[i], gk: i === 0 }), ...(cfg.car && !so && !prac ? cfg.car.bench : [])].map((p, i) => ({ i, n: p.n, s: p.s, look: p.look, gk: p.gk, p, share: 0, goals: 0, fit: 1, slot: i })); $('subgo').classList.toggle('hide', M.crew.length < 6); $('subgo2').classList.toggle('hide', M.crew.length < 6);
   clearInput(); state = 'play'; acc = 0; tp.length = 0; buf = []; clips = []; rp = null; lastMode = ''; hudKey = ''; show(''); rects = null; hud(true); wake(1);
   $('quit').textContent = tie ? 'Leave (replay this match later)' : prac ? 'End practice' : 'Quit match';
   so ? say('Shootout', `v ${rival.name}, five kicks each`, 1.6) : say(c ? Cup.ROUNDS[c.round] : lg ? `Match ${lg.rd + 1}` : prac ? 'Practice' : 'Kick off', prac ? 'Try the moves on the list' : lg || c ? st ? `Watch ${st.name}, strong in ${st.what}` : `${cfg.team.name} v ${rival.name}` : `${cfg.team.name} v ${rival.name}. You attack to the right`, 2.2);
   if (c && c.round === 2 || lg && lg.rd === Car.ROUNDS - 1) { walk = { t: 0 }; $('hud').classList.add('hide'); $('walk').classList.remove('hide'); $('walk').textContent = `${c ? 'Cup final' : 'Last match of the season'}: ${cfg.team.name} v ${rival.name}`; }
 }
 let after = null;
-function pause() { if (state !== 'play' || rp || walk) return; state = 'pause'; clearInput(); show('paused'); wake(0); }
-function resume() { audio(); state = 'play'; show(''); wake(1); }
-function menu(to) { state = 'menu'; tie = tasks = null; endWalk(); showTasks(); arena.weather('clear'); choir?.weather(false); $('cupgo').textContent = cfg.cup && !Cup.over(cfg.cup) ? 'Continue cup' : 'Cup'; $('seasongo').textContent = cfg.car ? `Season ${cfg.car.season}, match ${Math.min(cfg.car.rd + 1, 14)}` : 'Career'; rp = null; buf = []; $('rep').classList.add('hide'); M = new Match({ human: false, length: 1e9, seed: Date.now() }); tp.length = 0; $('msg').classList.remove('on'); show(typeof to === 'string' ? to : 'menu'); wake(0); }
+function pause() { if (state !== 'play' || rp || walk) return; $('subgo2').classList.toggle('hide', M.crew.length < 6 || M.phase === 'pen' || M.phase === 'over'); state = 'pause'; clearInput(); show('paused'); wake(0); }
+// ---------- substitutions: as many as you like, players may come back on ----------
+let subSel = null, subNote = '', subFrom = 'paused';
+const clock = () => { const d = M.time - M.at; M.at = M.time; if (d > 0) { M.on.forEach((w, k) => { M.crew[w].share += d / M.length; M.crew[w].slot = k; }); M.crew.forEach((q, w) => { if (!M.on.includes(w)) q.fit = Math.min(1, q.fit + d / M.length * .5); }); } M.on.forEach((w, k) => { M.crew[w].fit = M.P[k].fit; }); };
+const wear = k => { const w = M.crew[M.on[k]]; bodies[k].setLook(w.look); bodies[k].paint(worn[0], SHIRTNO[w.i]); };
+function change(a, b) {                                // a and b are crew numbers
+  const x = M.on.indexOf(a), y = M.on.indexOf(b); if (x < 0 && y < 0) return; const put = (k, w) => { M.on[k] = w; M.sub(k, Mk.inPlace(M.crew[w], k), M.crew[w].fit); wear(k); };
+  if (x >= 0 && y >= 0) { put(x, b); put(y, a); subNote = 'Places changed'; } else { const k = x >= 0 ? x : y, on = x >= 0 ? b : a, off = x >= 0 ? a : b; put(k, on); subNote = `${M.crew[on].n} on, ${M.crew[off].n} off`; }
+}
+const progBar = (xp, add = 0) => { const b = el('span', 'xp'), i = el('i'), j = el('em'); i.style.width = xp + '%'; j.style.left = xp + '%'; j.style.width = Math.min(add, 100 - xp) + '%'; b.append(i, j); return b; };
+function subs() {
+  clock(); const line = w => { const q = M.crew[w], k = M.on.indexOf(w), b = el('button', 'pl man' + (subSel === w ? ' on' : '')), f = Math.round(q.fit * 100), e = el('span', 'en' + (f < 55 ? ' lo' : '')), ei = el('i'), st = Math.max(...q.s), best = q.gk ? 3 : q.s.indexOf(st); ei.style.width = f + '%'; e.append(ei);
+    b.append(el('b', '', q.n), el('small', '', `${k >= 0 ? ROLES[k] : q.gk ? 'Keeper' : 'Reserve'}, ${best === 3 && q.gk ? 'goalkeeping' : WHAT[best]} ${q.s[best]}${q.goals ? `, ${q.goals} goal${q.goals > 1 ? 's' : ''}` : ''}`), e); b.setAttribute('aria-label', `${q.n}, energy ${f} percent`); b.onclick = () => { if (subSel === null || subSel === w) subSel = subSel === w ? null : w; else { change(subSel, w); subSel = null; tone(420, 560, .1, .1, 'triangle'); } subs(); }; return b; };
+  $('subp').textContent = subSel !== null ? `Now tap the player who changes places with ${M.crew[subSel].n}.` : 'Tap two players to change them. The bar shows energy: tired players are slower. Resting players recover.'; $('subon').replaceChildren(el('span', 'rd', 'On the pitch'), ...M.on.map(line)); $('suboff').replaceChildren(el('span', 'rd', 'Reserves'), ...M.crew.map((_, w) => w).filter(w => !M.on.includes(w)).map(line)); show('subs');
+}
+$('subgo').onclick = () => { if (state !== 'play' || M.phase === 'pen' || M.phase === 'goal' || M.phase === 'over') return; pause(); if (state === 'pause') { subFrom = ''; subSel = null; subs(); } }; $('subgo2').onclick = () => { subFrom = 'paused'; subSel = null; subs(); }; $('subok').onclick = () => { if (subFrom) show(subFrom); else resume(); };
+function resume() { audio(); state = 'play'; show(''); wake(1); if (subNote) { say(subNote, '', 1.5, 1); subNote = ''; } }
+function menu(to) { state = 'menu'; tie = tasks = null; endWalk(); showTasks(); arena.weather('clear'); choir?.weather(false); $('cupgo').textContent = cfg.cup && !Cup.over(cfg.cup) ? 'Continue cup' : 'Cup'; $('seasongo').textContent = cfg.car ? Car.done(cfg.car) ? `Season ${cfg.car.season} finished` : `Season ${cfg.car.season}, match ${cfg.car.rd + 1}` : 'Career'; rp = null; buf = []; $('rep').classList.add('hide'); M = new Match({ human: false, length: 1e9, seed: Date.now() }); tp.length = 0; $('msg').classList.remove('on'); show(typeof to === 'string' ? to : 'menu'); wake(0); }
 function over() {
-  state = 'over'; const pk = M.so ? M.so.kicks.map(k => k.reduce((x, y) => x + y, 0)) : [0, 0], [a, b] = M.score.map((v, i) => v + pk[i]), [p, q] = M.stats, only = M.time < 1, all = p.poss + q.poss || 1; $('res').textContent = `${a > b ? 'You win' : a < b ? 'You lose' : 'Draw'} ${only ? pk.join('-') : M.score.join('-')}${M.so && !only ? ` (${pk.join('-')} on penalties)` : ''}`;
+  state = 'over'; clock(); glory = null; const was = M.crew.map(q => q.p.xp || 0); const pk = M.so ? M.so.kicks.map(k => k.reduce((x, y) => x + y, 0)) : [0, 0], [a, b] = M.score.map((v, i) => v + pk[i]), [p, q] = M.stats, only = M.time < 1, all = p.poss + q.poss || 1; $('res').textContent = `${a > b ? 'You win' : a < b ? 'You lose' : 'Draw'} ${only ? pk.join('-') : M.score.join('-')}${M.so && !only ? ` (${pk.join('-')} on penalties)` : ''}`;
   $('goals').classList.toggle('hide', !clips.length); $('goals').textContent = clips.length === 1 ? 'Watch the goal' : 'Watch goals';
   const rows = [['', cfg.team.name, rival.name], ['Shots', p.shots, q.shots], ['On target', p.onTarget, q.onTarget], ['Possession', Math.round(p.poss / all * 100) + '%', Math.round(q.poss / all * 100) + '%'], ['Passes completed', ...[p, q].map(s => Math.round(s.passOk / (s.passes || 1) * 100) + '%')], ['Corners', p.corners, q.corners], ['Tackles won', p.tackles, q.tackles], ['Fouls', p.fouls, q.fouls]];
   $('stats').classList.toggle('hide', only); $('stats').replaceChildren(...rows.map(r => { const t = document.createElement('tr'); r.forEach(c => t.insertCell().textContent = c); return t; })); show('over'); wake(0); clearInput();
   $('again').textContent = tie ? 'Continue' : 'Play again';
-  const add = o => { for (const r of M.tally) { const n = cfg.team.names[r]; o[n] = (o[n] || 0) + 1; } }, R = cfg.rec; $('gain').textContent = '';
-  if (!only) { const [u, v] = M.score, win = a > b; R.p++; R[win ? 'w' : a < b ? 'l' : 'd']++; R.gf += u; R.ga += v; R.streak = win ? R.streak + 1 : 0; R.best = Math.max(R.best, R.streak); if (win && (!R.big || u - v > R.big[0] - R.big[1])) R.big = [u, v, rival.name]; for (const r of [1, 2, 3, 4]) if (M.tally.filter(x => x === r).length >= 3) R.hat++; add(R.scorers); }
-  if (tie === 'cup') { const c = cfg.cup; add(c.goals); if (Cup.finish(c, M.so ? [...M.score, ...pk] : [...M.score]) && Cup.over(c)) { cfg.won[c.level]++; if (cfg.car) { cfg.car.points += 5; $('gain').textContent = 'Cup won: 5 training points'; } } $('again').dataset.next = 'cup'; }
-  else if (tie === 'season') { const c = cfg.car; add(c.goals); const n = Car.play(c, ...M.score); const g = Mk.afterMatch(c, cfg.team, ...M.score); $('gain').textContent = [`${n} training point${n === 1 ? '' : 's'}, ${g.coins} coin${g.coins === 1 ? '' : 's'}`, ...g.better.map(b => `${b.n} improved: ${WHAT[b.k]} ${b.v}`)].join('  ·  '); $('again').dataset.next = 'season'; } else delete $('again').dataset.next; tie = null; save();
+  const add = o => { for (const r of M.tally) { const n = M.crew[r].n; o[n] = (o[n] || 0) + 1; } }, R = cfg.rec; $('gain').textContent = '';
+  if (!only) { const [u, v] = M.score, win = a > b; R.p++; R[win ? 'w' : a < b ? 'l' : 'd']++; R.gf += u; R.ga += v; R.streak = win ? R.streak + 1 : 0; R.best = Math.max(R.best, R.streak); if (win && (!R.big || u - v > R.big[0] - R.big[1])) R.big = [u, v, rival.name]; for (const r of M.crew.keys()) if (M.tally.filter(x => x === r).length >= 3) R.hat++; add(R.scorers); }
+  if (tie === 'cup') { const c = cfg.cup; add(c.goals); if (Cup.finish(c, M.so ? [...M.score, ...pk] : [...M.score]) && Cup.over(c)) { cfg.won[c.level]++; if (cfg.car) { cfg.car.points += 5; $('gain').textContent = 'Cup won: 5 training points'; } glory = { k: 'cup', x: c.level, team: cfg.team.name, season: cfg.car ? cfg.car.season : 0, date: today() }; }
+    if (cfg.car) { const b = Mk.progress(cfg.car, cfg.team, M.crew, M.score[1] === 0); $('gain').textContent = [$('gain').textContent, ...b.map(better)].filter(Boolean).join('  ·  '); } $('again').dataset.next = 'cup'; }
+  else if (tie === 'season') { const c = cfg.car, nxt = Car.next(c); add(c.goals); const n = Car.play(c, ...M.score); const young = M.crew.filter(q => q.share >= .5 && q.p.age < Mk.YOUNG).length, g = Mk.afterMatch(c, cfg.team, ...M.score, Math.random, M.crew), ob = countGoals(c, { ...M.f, us: M.score[0], them: M.score[1], home: nxt.home, opp: nxt.opp, sky, young }); $('gain').textContent = [`${n} training point${n === 1 ? '' : 's'}, ${g.coins} coin${g.coins === 1 ? '' : 's'}`, ...g.better.map(better), ...ob.won.map(o => `Objective done: ${goalText(o)}, ${o.coins} coins`), ...(ob.all ? ['All three objectives: 5 training points'] : [])].join('  ·  '); if (Car.done(c) && Car.ranking(c)[0].i === 0) glory = { k: 'league', x: c.div, team: cfg.team.name, season: c.season, date: today() }; $('again').dataset.next = 'season'; } else delete $('again').dataset.next;
+  if (glory) { cfg.trophies.push(glory); cfg.trophies = cfg.trophies.slice(-500); $('again').textContent = 'Lift the trophy'; }
+  const played = tie && cfg.car ? M.crew.filter(q => q.share > 0).sort((x, y) => (y.gain || 0) - (x.gain || 0)) : []; $('prog').classList.toggle('hide', !played.length);      // everyone's progress from this match
+  $('prog').replaceChildren(el('span', 'rd', 'Progress'), ...played.map(q => { const d = el('div', 'pr'), up = was[q.i] + (q.gain || 0) >= 100; d.append(el('span', 'pn', q.n), el('small', '', `${Math.max(1, Math.round(q.share * M.length / 60))} min${q.goals ? `, ${q.goals} goal${q.goals > 1 ? 's' : ''}` : ''}`), up ? progBar(0, 100) : progBar(was[q.i], q.gain || 0), el('small', up ? 'up' : '', up ? 'Skill up' : `+${q.gain || 0}%`)); return d; })); tie = null; save();
 }
+const better = b => `${b.n} improved: ${WHAT[b.k]} ${b.v}`;
+
+// ---------- trophies ----------
+const cabinet = new THREE.Group(), stand = new THREE.Group(), confetti = makeConfetti(arena.time); cabinet.visible = confetti.visible = false; scene.add(cabinet, stand, confetti); arena.noMirror.push(confetti);
+const clearOut = g => { g.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); g.clear(); }, away = i => { const p = M.P[i]; p.x = p.px = i; p.z = p.pz = -60; p.vx = p.vz = 0; };
+function ceremony(t, next) { menu('none'); dress(); cer = { t: 0, next }; clearOut(stand); const m = makeTrophy(t.k, t.x); m.scale.setScalar(1.15); stand.add(m); $('walk').textContent = t.k === 'cup' ? `${cfg.team.name} win the cup!` : `${cfg.team.name} are champions of the ${Car.DIVS[t.x]}!`; $('walk').classList.remove('hide'); whistle(1); swell(1.6); lastMode = ''; }
+function ceremonyStep(dt) {
+  cer.t += dt; const t = cer.t, up = clamp((t - 1.5) / .8, 0, 1); cer.up = up; if (up > 0) swell(1.5); if (!cer.rose && up > 0) { cer.rose = 1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .5, .12, 'triangle', i * .13)); }
+  M.P.forEach((p, i) => { if (i > 4) return away(i); const k = [1, 0, 3, 4, 2][i]; p.x = p.px = (k - 2) * .98; p.z = p.pz = i === 4 ? .55 : 0; p.vx = p.vz = 0; p.face = Math.PI / 2 + (2 - k) * .12; p.kick = p.slide = p.down = p.dive = p.skill = p.trip = p.jump = 0; }); M.owner = null; Object.assign(M.b, { x: 0, px: 0, z: 40, pz: 40, y: R, py: R, vx: 0, vy: 0, vz: 0 });
+  const e = up * up * (3 - 2 * up); stand.position.set(0, 1.1 + e * .86, .55 + .42 - e * .34); stand.rotation.y = t * .5; confetti.visible = up > .5; draw(dt, 1);
+}
+function endCeremony() { if (!cer || cer.t < 1.2) return; const n = cer.next; cer = null; clearOut(stand); confetti.visible = false; $('walk').classList.add('hide'); lastMode = ''; n(); }
+function trophyRoom() {
+  clearOut(cabinet); $('shelf').replaceChildren(...KINDS.map((k, i) => { const won = cfg.trophies.filter(t => t.k === k.k && t.x === k.x), last = won.at(-1), g = makeTrophy(k.k, k.x, !won.length), box = new THREE.Mesh(new THREE.BoxGeometry(.72, .8, .72), new THREE.MeshStandardMaterial({ color: 0x4a3680, roughness: .5 })); g.scale.setScalar(1.35); g.position.set((i - 2.5) * 1.5, .8, 0); box.position.set((i - 2.5) * 1.5, .4, 0); box.castShadow = box.receiveShadow = true; g.userData.spin = won.length; cabinet.add(g, box);
+    const d = el('div', won.length ? '' : 'none'); d.append(el('b', '', k.name), el('span', '', won.length ? `Won ${won.length === 1 ? 'once' : won.length === 2 ? 'twice' : won.length + ' times'}` : 'Not won yet'), el('small', '', last ? [last.season ? `Season ${last.season}` : '', last.date ? nice(last.date) : ''].filter(Boolean).join(', ') : '')); return d; }));
+  $('roomt').textContent = cfg.trophies.length ? `${cfg.trophies.length} ${cfg.trophies.length === 1 ? 'trophy' : 'trophies'}` : 'No trophies yet'; cabinet.visible = true; lastMode = ''; show('room');
+}
+function roomStep(dt) { M.P.forEach((_, i) => away(i)); M.owner = null; Object.assign(M.b, { x: 0, px: 0, z: -30, pz: -30, vx: 0, vy: 0, vz: 0 }); cabinet.children.forEach(g => { if (g.userData.spin) g.rotation.y += dt * .5; }); draw(dt, 1); }
+$('roomgo').onclick = () => { audio(); trophyRoom(); }; $('roomback').onclick = () => { cabinet.visible = false; menu(); };
 
 // ---------- cup ----------
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
@@ -168,12 +210,12 @@ $('cupnew').onclick = () => { if (!Cup.over(cfg.cup) && cfg.cup.round && !sure) 
 // ---------- season, squad, records ----------
 const team = i => i ? RIVALS[i] : cfg.team, nth = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 function seasonScreen() {
-  if (!cfg.car) { cfg.car = Mk.upgrade(Car.newCareer(cfg.level), cfg.team); save(); navigator.storage?.persist?.().catch(() => {}); } const c = cfg.car, end = Car.done(c), rk = Car.ranking(c), pos = rk.findIndex(r => r.i === 0) + 1; scrap = 0;
+  if (!cfg.car) { cfg.car = Mk.upgrade(Car.newCareer(cfg.level), cfg.team); save(); navigator.storage?.persist?.().catch(() => {}); } const c = cfg.car, end = Car.done(c), rk = Car.ranking(c), pos = rk.findIndex(r => r.i === 0) + 1; scrap = 0; fairGoals();
   $('seat').textContent = end ? pos === 1 ? `Champions of the ${Car.DIVS[c.div]}!` : `You finished ${nth(pos)}` : `Match ${c.rd + 1} of 14: ${Car.next(c).home ? '' : 'away to '}${Car.next(c).home ? 'home to ' : ''}${team(Car.next(c).opp).name}`;
   const st = !end && star({ ...team(Car.next(c).opp), skills: Car.rivalSkills(c, Car.next(c).opp) }); $('seas').textContent = `${Car.DIVS[c.div]}  ·  Season ${c.season}  ·  ${['Easy', 'Normal', 'Hard'][c.level]}` + (st ? `  ·  Watch ${st.name}, strong in ${st.what}` : '') + (end && (!cfg.saved || Date.now() - new Date(cfg.saved) > 2.6e9) ? '  ·  Tip: back up your career in Settings' : '');
   const row = (cells, cls) => { const t = el('tr', cls); cells.forEach(x => { const d = el('td'); x instanceof Node ? d.append(x) : d.textContent = x; t.append(d); }); return t; }, name = i => { const s = el('span', 'nm'), d = el('i'); d.style.background = team(i).shirt; s.append(d, team(i).name); return s; };
   $('table').replaceChildren(row(['', 'Team', 'P', 'W', 'D', 'L', 'Goals', 'Pts'], 'hd'), ...rk.map(({ i, t }, k) => row([k + 1, name(i), t[0], t[1], t[2], t[3], `${t[4]}-${t[5]}`, t[6]], (i ? '' : 'me ') + (k < 2 && c.div < 2 ? 'up' : k > 5 && c.div ? 'dn' : k === 0 ? 'up' : ''))));
-  const top = Object.entries(c.goals).sort((a, b) => b[1] - a[1])[0]; $('sside').replaceChildren(...(c.last.length ? [el('b', '', 'Last results'), ...c.last.map(([h, a, x, y]) => el('p', h && a ? '' : 'me', `${team(h).name} ${x}-${y} ${team(a).name}`))] : [el('b', '', 'How it works'), el('p', '', c.div < 2 ? 'The top two go up.' : 'Top league: win it.'), el('p', '', c.div ? 'The bottom two go down.' : 'Nobody goes down from here.'), el('p', '', 'Results earn training points and coins for transfers.')]), ...(top ? [el('p', '', `Your top scorer: ${top[0]}, ${top[1]}`)] : []), ...(c.hist.length && !c.last.length ? c.hist.slice(-3).map(h => el('p', '', `Season ${h.season}: ${nth(h.pos)}, ${Car.DIVS[h.div]}`)) : []));
+  const top = Object.entries(c.goals).sort((a, b) => b[1] - a[1])[0]; $('sside').replaceChildren(...(c.obj.length ? [el('b', '', 'Objectives'), ...c.obj.map(o => el('p', o.done ? 'ok' : '', `${goalText(o)}: ${o.done ? `done, ${o.coins} coins` : `${o.v} of ${o.n}, pays ${o.coins}`}`))] : []), ...(c.last.length ? [el('b', '', 'Last results'), ...c.last.map(([h, a, x, y]) => el('p', h && a ? '' : 'me', `${team(h).name} ${x}-${y} ${team(a).name}`))] : [el('b', '', 'How it works'), el('p', '', c.div < 2 ? 'The top two go up.' : 'Top league: win it.'), el('p', '', c.div ? 'The bottom two go down.' : 'Nobody goes down from here.'), el('p', '', 'Results earn training points and coins for transfers.')]), ...(top ? [el('p', '', `Your top scorer: ${top[0]}, ${top[1]}`)] : []), ...(c.hist.length && !c.last.length ? c.hist.slice(-3).map(h => el('p', '', `Season ${h.season}: ${nth(h.pos)}, ${Car.DIVS[h.div]}`)) : []));
   $('seaplay').textContent = end ? 'Next season' : 'Play match'; $('squadgo').textContent = c.points ? `Train squad (${c.points})` : 'Squad'; $('mkgo').textContent = `Transfers (${c.coins})`; $('mkgo').classList.toggle('new', !!c.youth); $('seanew').textContent = 'New career'; if (end && pos === 1) swell(1.6); show('season');
 }
 let scrap = 0; $('seasongo').onclick = () => { audio(); seasonScreen(); }; $('seaback').onclick = () => menu();
@@ -188,10 +230,10 @@ function trade(i) {
 }
 function squad2() {
   const c = cfg.car, men = [...cfg.team.names.map((n, i) => c ? Mk.starter(c, cfg.team, i) : { n, s: cfg.team.skills[i] }), ...(c ? c.bench : [])]; if (sel >= men.length) sel = null;
-  $('sqp').textContent = !c ? 'Start a career to train players and sign new ones.' : sel !== null ? `Now tap the player who changes places with ${who(sel)}.` : `${c.points} training points. Tap a name to change places. Stars show talent: young players who start get better by themselves.`;
+  $('sqp').textContent = !c ? 'Start a career to train players and sign new ones.' : sel !== null ? `Now tap the player who changes places with ${who(sel)}.` : `${c.points} training points. Tap a name to change places. The bar is progress to the next skill point: minutes fill it, goals faster. Stars show talent.`;
   const head = el('tr', 'hd'); ['', '', ...HEADS].forEach(x => head.append(el('td', '', x)));
   $('sqt').replaceChildren(head, ...men.map((p, i) => {
-    const t = el('tr', i > 4 ? 'res' : ''), d0 = el('td'), nb = el('button', 'pl' + (sel === i ? ' on' : ''), p.n), role = el('td', 'rl', i < 5 ? ROLES[i] : 'Reserve'); if (c) role.append(el('br'), el('small', '', `${p.gk && i ? 'keeper, ' : ''}${p.age}${stars(p)}${i === 0 && !p.gk ? ', no keeper' : ''}`));
+    const t = el('tr', i > 4 ? 'res' : ''), d0 = el('td'), nb = el('button', 'pl' + (sel === i ? ' on' : ''), p.n), role = el('td', 'rl', i < 5 ? ROLES[i] : 'Reserve'); if (c) { role.textContent = `${i < 5 ? ROLES[i] : p.gk ? 'Keeper' : 'Reserve'} ${p.age}${stars(p)}`; role.append(progBar(p.xp)); nb.append(el('small', '', i === 0 && !p.gk ? 'not a keeper' : p.ap ? `${p.ap} match${p.ap > 1 ? 'es' : ''}${p.gl ? `, ${p.gl} goal${p.gl > 1 ? 's' : ''}` : ''}` : 'no matches yet')); }
     nb.disabled = !c; nb.onclick = () => trade(i); d0.append(nb); t.append(d0, role);
     p.s.forEach((v, k) => { const d = el('td'), b = el('button', 'sk'), bar = el('i'), cost = COST(v); bar.style.width = v * 10 + '%'; b.append(bar, el('span', '', (p.gk && k === 3 || !c && i === 0 && k === 3 ? 'Goal ' : '') + v), el('em', '', v < 10 ? `+${cost}` : 'max')); b.disabled = !c || v >= 10 || cost > c.points; b.setAttribute('aria-label', `${p.n} ${WHAT[k]} ${v}, next point costs ${cost}`); b.onclick = () => { if (Car.train(c, [p.s], 0, k)) { save(); tone(520, 780, .12, .12, 'triangle'); squad2(); } }; d.append(b); t.append(d); });
     return t; })); $('mkgo2').classList.toggle('hide', !c); show('squad');
@@ -245,16 +287,17 @@ function editor() {
   wire($('tname'), () => cfg.team.name, v => cfg.team.name = v); ROLES.forEach((_, i) => wire($('pn' + i), () => cfg.team.names[i], v => cfg.team.names[i] = v));
 }
 $('teamgo').onclick = () => { editor(); show('team'); }; $('teamok').onclick = () => { document.activeElement?.blur?.(); menu(); }; $('teamreset').onclick = () => { cfg.team = cleanTeam({ ...DEFAULT, skills: cfg.team.skills, looks: cfg.team.looks }); save(); dress(); editor(); };
-$('play').onclick = () => start('friendly'); $('again').onclick = () => { const to = $('again').dataset.next; if (to) { menu(to); to === 'cup' ? cupScreen() : seasonScreen(); } else start(M.time < 1 ? 'shootout' : 'friendly'); }; $('shootout').onclick = () => start('shootout'); $('practice').onclick = () => start('practice'); $('setgo').onclick = () => show('settings'); $('setok').onclick = () => show('menu');
-$('goals').onclick = () => { reel = clips.slice(); nextClip(); }; $('sty').onclick = () => { cfg.style = (cfg.style + 1) % 3; save(); syncAll(); setStyle(); say(STYLES[cfg.style].name, '', 1, 1); }; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('back').onclick = () => menu();
+$('play').onclick = () => start('friendly'); $('again').onclick = () => { const to = $('again').dataset.next, solo = M.time < 1; if (!to) return start(solo ? 'shootout' : 'friendly'); const go = () => { menu(to); to === 'cup' ? cupScreen() : seasonScreen(); }, g = glory; glory = null; g ? ceremony(g, go) : go(); }; $('shootout').onclick = () => start('shootout'); $('practice').onclick = () => start('practice'); $('setgo').onclick = () => show('settings'); $('setok').onclick = () => show('menu');
+$('goals').onclick = () => { reel = clips.slice(); nextClip(); }; $('sty').onclick = () => { cfg.style = (cfg.style + 1) % 3; save(); syncAll(); setStyle(); say(STYLES[cfg.style].name, '', 1, 1); }; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = () => menu(); $('back').onclick = () => { const g = glory; glory = null; g ? ceremony(g, () => menu()) : menu(); };
 $('how').onclick = () => { after = null; show('help'); }; $('helpok').onclick = () => { cfg.help = 3; save(); const f = after; after = null; f ? f() : show('menu'); };
 const syncs = [], syncAll = () => syncs.forEach(f => f()), setStyle = () => { $('sty').textContent = STYLES[cfg.style].name; if (M.human) M.style[0] = cfg.style; };
 document.querySelectorAll('.row[data-k]').forEach(r => { const k = r.dataset.k, sync = () => r.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === +cfg[k])); r.onclick = e => { const b = e.target.closest('button'); if (!b) return; const was = cfg[k]; cfg[k] = +b.dataset.v; save(); syncAll(); setStyle(); audio(); if (k === 'size') placePads(); if (k === 'hand') { if (was !== cfg.hand) for (const i in cfg.pads) cfg.pads[i][0] = 1 - cfg.pads[i][0]; save(); placePads(); restStick(); } if (k === 'gfx') { mirrorOk = true; quality = 2; resize(); } }; syncs.push(sync); sync(); });
 // browsers only send a click for the first finger, so with a thumb on the stick these two react to the touch itself
-for (const i of ['pause', 'sty']) $(i).addEventListener('pointerdown', e => { if (!e.isPrimary) { e.preventDefault(); $(i).click(); } });
+for (const i of ['pause', 'sty', 'subgo']) $(i).addEventListener('pointerdown', e => { if (!e.isPrimary) { e.preventDefault(); $(i).click(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); ac?.suspend?.(); } else if (state !== 'pause') ac?.resume?.(); });
 
 // ---------- replays: the last seconds are recorded as plain numbers and played back through the same drawing code ----------
+const FRESH = ['Timo', 'Aron', 'Nico', 'Levi', 'Sander', 'Jonte', 'Pavel', 'Tarik', 'Idris', 'Ruben', 'Casper', 'Milo'];
 let reel = [];
 function record() {
   const f = new Float32Array(10 * VIEW + 7); M.P.forEach((p, i) => f.set([p.x, p.z, p.face, p.vx, p.vz, p.kick, p.slide, p.down, p.dive, p.dvz, p.skill, p.trip, p.jump, p.wall], i * VIEW));
@@ -283,21 +326,22 @@ function events() {
   for (const e of M.ev) {
     if (state === 'menu') continue; const mine = e.p && e.p === M.ctrl;
     if (e.type === 'kick') { tone(170, 60, .09, .5); hiss(1500, .04, .2); if (e.cross && !e.p.team) did('Cross'); }
-    else if (e.type === 'shot') { tone(150, 42, .16, .9); hiss(2400, .07, .45); swell(.45); if (!e.p.team && e.how && e.how !== 'foot') did('Header or volley'); if (!e.p.team && e.curl) did('Curled shot'); if (mine) try { navigator.vibrate?.(22); } catch {} }
+    else if (e.type === 'rsub') { const k = e.p.role, n = FRESH[Math.floor(Math.random() * FRESH.length)], old = nameOf(e.p); if (!M.rivals.includes(n)) { M.rivals[k] = n; bodies[5 + k].setLook(10 + Math.floor(Math.random() * 990)); bodies[5 + k].paint(worn[1], SHIRTNO[5 + k % 3]); say(`${rival.name}: ${n} on for ${old}`, '', 1.4, 1); } }
+    else if (e.type === 'shot') { if (!e.p.team) { M.sh = { p: e.p, how: e.how, curl: e.curl, dead: M.dead }; M.dead = false; } tone(150, 42, .16, .9); hiss(2400, .07, .45); swell(.45); if (!e.p.team && e.how && e.how !== 'foot') did('Header or volley'); if (!e.p.team && e.curl) did('Curled shot'); if (mine) try { navigator.vibrate?.(22); } catch {} }
     else if (e.type === 'wall') { if (e.v > 3) hiss(500, .16, Math.min(.6, e.v * .03)); }
     else if (e.type === 'post') { tone(980, 900, .5, .35, 'triangle'); swell(.8); choir?.groan(); if (M.phase === 'play') say('Woodwork!', '', .9, 1); }
     else if (e.type === 'slide') hiss(1100, .22, .16);
-    else if (e.type === 'skill') { hiss(1800, .1, .2); if (e.ok && mine) did('Skill move'); if (e.ok) { swell(.65); if (mine) { say('Past him!', '', .7, 1); try { navigator.vibrate?.(18); } catch {} } } }
+    else if (e.type === 'skill') { hiss(1800, .1, .2); if (e.ok && mine) { did('Skill move'); M.f.tricks++; } if (e.ok) { swell(.65); if (mine) { say('Past him!', '', .7, 1); try { navigator.vibrate?.(18); } catch {} } } }
     else if (e.type === 'return') did('One-two');
     else if (e.type === 'corner') { say('Corner', e.team ? rival.name : cfg.team.name, 1.1, 1); swell(.5); }
-    else if (e.type === 'set') { clearInput(); const c = e.kind === 'corner'; if (!e.team) $('hint').textContent = c ? 'Hold Cross for power and release, then press Shoot to head it. Pass plays it short.' : 'Push left or right to aim. Hold Shoot, slide your thumb to curl it round the wall.'; if (!c) say('Free kick', '', 1, 1); }
+    else if (e.type === 'set') { clearInput(); const c = e.kind === 'corner'; M.dead = !c && !e.team; if (!e.team) $('hint').textContent = c ? 'Hold Cross for power and release, then press Shoot to head it. Pass plays it short.' : 'Push left or right to aim. Hold Shoot, slide your thumb to curl it round the wall.'; if (!c) say('Free kick', '', 1, 1); }
     else if (e.type === 'onetwo') { try { navigator.vibrate?.([10, 40, 10]); } catch {} }
     else if (e.type === 'tackle') hiss(700, .09, .5);
     else if (e.type === 'save') { hiss(500, .12, .5); swell(.7); if (M.phase === 'play' && M.shot) say(e.p.team ? 'Saved' : 'Great save', '', .8, 1); }
     else if (e.type === 'whistle') whistle(1);
-    else if (e.type === 'goal') { whistle(2); swell(1.6); shake = .5; const own = e.p.team !== e.team; celebrate = 0; pend = cfg.replay && !tasks ? 1 : 0; if (!e.team) did('Goal'); choir?.hush(); if (!e.team && !own) M.tally.push(e.p.role); say(e.team ? `${rival.name} score` : 'Goal!', own ? 'Own goal' : nameOf(e.p), 2.8); try { navigator.vibrate?.(e.team ? 60 : [60, 50, 140]); } catch {} }
+    else if (e.type === 'goal') { whistle(2); swell(1.6); shake = .5; const own = e.p.team !== e.team; celebrate = 0; pend = cfg.replay && !tasks ? 1 : 0; if (!e.team) did('Goal'); choir?.hush(); if (!e.team && !own) { const w = M.on[e.p.role], f = M.f, h = M.sh; M.tally.push(w); M.crew[w].goals++; if (w > 4) f.subGoals++; if (h && h.p === e.p) { if (h.how === 'head') f.heads++; if (h.how === 'volley') f.volleys++; if (h.curl) f.curls++; if (h.dead) f.sets++; } } M.sh = null; M.dead = false; say(e.team ? `${rival.name} score` : 'Goal!', own ? 'Own goal' : nameOf(e.p), 2.8); try { navigator.vibrate?.(e.team ? 60 : [60, 50, 140]); } catch {} }
     else if (e.type === 'foul') { whistle(1); swell(.6); if (!e.set) say(e.pen ? 'Penalty!' : 'Foul', e.pen ? (e.p.team ? 'You take it' : `${rival.name} take it`) : '', 1.4, !e.pen); }
-    else if (e.type === 'pen') { clearInput(); $('hint').textContent = e.team ? 'Push left or right to dive as he kicks. He opens his body towards his corner.' : 'Push left or right to aim, hold Shoot for power, release'; }
+    else if (e.type === 'pen') { M.dead = !e.team && !e.so; clearInput(); $('hint').textContent = e.team ? 'Push left or right to dive as he kicks. He opens his body towards his corner.' : 'Push left or right to aim, hold Shoot for power, release'; }
     else if (e.type === 'penres') { const g = e.res === 'goal'; swell(g ? 1.4 : .9); if (g) hiss(500, .3, .3); say(g ? 'Goal!' : e.res === 'save' ? (e.team ? 'You saved it!' : 'Saved') : 'Missed', '', 1.3); try { navigator.vibrate?.(40); } catch {} }
     else if (e.type === 'end') { whistle(3); setTimeout(() => state === 'play' && M.phase === 'over' && over(), 1700); say(M.so ? (M.so.win ? `${rival.name} win` : 'You win!') : 'Full time', '', 1.7); }
   }
@@ -308,7 +352,7 @@ function events() {
 const look = new THREE.Vector3(), want = new THREE.Vector3(), at = new THREE.Vector3(0, 0, 0), rg = $('radar').getContext('2d'); let hudKey = '', btnKey = '', lastMode = '', pend = 0, fov = 34, fkCam = null;
 function hud(force) {
   const left = Math.max(0, Math.ceil(M.length - M.time)), k = M.score + '|' + left; if (k !== hudKey || force) { hudKey = k; $('sc').textContent = M.score.join(' - '); $('clock').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }
-  const pn = M.pen, party = M.phase === 'goal', sp = M.phase === 'set' ? M.set : null, wait = M.phase === 'foul'; $('touch').classList.toggle('set', !!sp); $('touch').classList.toggle('hide', party); $('touch').classList.toggle('pen', !!pn); $('hint').classList.toggle('hide', !(pn && pn.st !== 'done' && pn.st !== 'fly' || sp && sp.team === 0 && sp.go === undefined)); $('radar').classList.toggle('hide', !!pn || party || !!sp && sp.team === 0); $('sty').classList.toggle('hide', !!pn || party); $('msg').classList.toggle('up', party); $('bS').classList.toggle('hide', !!pn && pn.team === 1 || !!sp && sp.team === 1);
+  const pn = M.pen, party = M.phase === 'goal', sp = M.phase === 'set' ? M.set : null, wait = M.phase === 'foul'; $('touch').classList.toggle('set', !!sp); $('touch').classList.toggle('hide', party); $('touch').classList.toggle('pen', !!pn); $('hint').classList.toggle('hide', !(pn && pn.st !== 'done' && pn.st !== 'fly' || sp && sp.team === 0 && sp.go === undefined)); $('radar').classList.toggle('hide', !!pn || party || !!sp && sp.team === 0); $('sty').classList.toggle('hide', !!pn || party); $('subgo').classList.toggle('hide', !!pn || party || M.crew.length < 6); $('msg').classList.toggle('up', party); $('bS').classList.toggle('hide', !!pn && pn.team === 1 || !!sp && sp.team === 1);
   const kk = M.so ? JSON.stringify(M.so.kicks) : ''; if ($('pk').dataset.k !== kk) { $('pk').dataset.k = kk; $('pk').replaceChildren(...(M.so ? M.so.kicks.map((l, t) => { const d = document.createElement('div'), n = Math.max(5, M.so.kicks[0].length, M.so.kicks[1].length); for (let i = Math.max(0, n - 8); i < n; i++) { const s = document.createElement('i'); s.className = l[i] === undefined ? '' : l[i] ? 'in' : 'out'; d.append(s); } d.className = t ? 'b' : 'a'; return d; }) : [])); }
   if (M.so) $('clock').textContent = 'Pens'; if (tasks) $('clock').textContent = 'Practice';
   const who = M.ctrl && !pn && !sp && !party && state !== 'menu' ? nameOf(M.ctrl) : ''; if ($('who').textContent !== who) $('who').textContent = who;
@@ -323,9 +367,9 @@ function hud(force) {
 function draw(dt, a, V = M) {
   const L = (p, q) => p + (q - p) * a, b = V.b, rep = V !== M;
   V.P.forEach((p, i) => {
-    const x = L(p.px, p.x), z = L(p.pz, p.z), body = bodies[i], party = V.phase === 'goal' && p.team === V.scorer.team || V.phase === 'over' && state === 'play' && V.score[p.team] > V.score[1 - p.team];
+    const x = L(p.px, p.x), z = L(p.pz, p.z), body = bodies[i], party = cer && i < 5 || V.phase === 'goal' && p.team === V.scorer.team || V.phase === 'over' && state === 'play' && V.score[p.team] > V.score[1 - p.team];
     body.root.position.set(x, 0, z); body.root.rotation.y = -p.face;
-    body.apply(animate(men[i], p, dt, tm, { look: Math.atan2(b.z - p.z, b.x - p.x) - p.face, hold: p.role === 0 && V.owner === p, calm: posing || !!walk, party, scorer: party && p === V.scorer }));
+    body.apply(animate(men[i], p, dt, tm, { look: Math.atan2(b.z - p.z, b.x - p.x) - p.face, hold: p.role === 0 && V.owner === p, calm: posing || !!walk || !!cer, party, lift: cer && i === 4 ? cer.up : undefined, scorer: party && p === V.scorer }));
   });
   const bx = L(b.px, b.x), by = L(b.py, b.y), bz = L(b.pz, b.z); const d = hyp(bx - ball.position.x, bz - ball.position.z);
   if (d > 1e-4 && d < 3) { const ax = new THREE.Vector3(bz - ball.position.z, 0, -(bx - ball.position.x)).normalize(); ball.rotateOnWorldAxis(ax, d / (R * 1.25)); }
@@ -344,9 +388,11 @@ function draw(dt, a, V = M) {
   next.visible = !!nm; if (nm) next.position.set(L(nm.px, nm.x), .03, L(nm.pz, nm.z));
   // cameras
   if (V.phase === 'set' && M.set.kind === 'fk') fkCam = { t: .85, x: b.x, z: b.z, d: M.set.team ? -1 : 1 }; else if (fkCam && ((fkCam.t -= dt) < 0 || V.phase === 'goal' || rep)) fkCam = null;
-  const mode = posing ? 'pose' : walk ? 'walk' : rep ? 'rep' + rp.cam : V.phase === 'pen' ? 'pen' + M.pen.team + M.pen.st.replace(/run|fly|done/, 'aim') : V.phase === 'goal' && celebrate > .7 ? 'hero' : fkCam ? 'fk' : 'tv', cut = mode !== lastMode; lastMode = mode;
+  const mode = cer ? 'cer' : rooming ? 'room' : posing ? 'pose' : walk ? 'walk' : rep ? 'rep' + rp.cam : V.phase === 'pen' ? 'pen' + M.pen.team + M.pen.st.replace(/run|fly|done/, 'aim') : V.phase === 'goal' && celebrate > .7 ? 'hero' : fkCam ? 'fk' : 'tv', cut = mode !== lastMode; lastMode = mode;
   let f = 34; const px = cam.position;
-  if (mode === 'pose') { const a = W / H, d = 5.6 / (Math.tan(.279) * a) + 1.5; px.set(-1.7, 1.75, d); look.set(-1.7, 1.02, 0); f = 32; }
+  if (mode === 'cer') { const a = clamp(cer.t / 9, 0, 1); px.set(Math.sin(cer.t * .16) * 2.4, 1.35 + a * .5, 6.6 - a * .8); look.set(0, 1.45, 0); f = 34; }
+  else if (mode === 'room') { px.set(0, 1.75, 4.5 / (Math.tan(.279) * W / H)); look.set(0, 1.12, 0); f = 32; }
+  else if (mode === 'pose') { const a = W / H, d = 5.6 / (Math.tan(.279) * a) + 1.5; px.set(-1.7, 1.75, d); look.set(-1.7, 1.02, 0); f = 32; }
   else if (mode === 'walk') { const t = walk.t; px.set(4.2 - t * .5, 1.5 + t * .12, 2.6 + t * .75); look.set(-.2, 1.25, -5.5 + t * 1.2); f = 40; }
   else if (mode === 'fk') { const a = Math.atan2(-fkCam.z, fkCam.d * HL - fkCam.x); px.set(fkCam.x - Math.cos(a) * 6.2 - Math.sin(a) * 1.1, 2.7, fkCam.z - Math.sin(a) * 6.2 + Math.cos(a) * 1.1); look.set(fkCam.d * HL, 1, 0); f = 40; }
   else if (mode === 'tv') {
@@ -379,6 +425,7 @@ function pose() {                                      // the squad lines up bes
 let padWas = {}, padT = 0;
 function padMenu() {                                   // a gamepad also works the menus
   const g = pad(); if (!g) { if (usePad) { usePad = false; $('touch').style.visibility = ''; } return; } if (g.any && !usePad) { usePad = true; $('touch').style.visibility = 'hidden'; } const hit = k => g[k] && !padWas[k], was = padWas; padWas = { ...g };
+  if (cer) { if (hit('pass') || hit('start')) endCeremony(); return; }
   if (rp || walk) { if (hit('pass') || hit('start')) rp ? rp.skip = true : walk.t = 99; return; }
   if (state === 'play') { if (hit('start')) pause(); return; } if (state === 'pause' && hit('start')) return resume();
   const m = Math.abs(g.x) > .5 || Math.abs(g.z) > .5; if (m && performance.now() > padT) { focusMove(Math.abs(g.x) > Math.abs(g.z) ? Math.sign(g.x) : 0, Math.abs(g.z) >= Math.abs(g.x) ? Math.sign(g.z) : 0, turned); padT = performance.now() + 210; } if (!m) padT = 0; if (hit('pass')) { document.activeElement?.closest?.('.sheet:not(.hide)') ? document.activeElement.click() : focusMove(0, 1, turned); }
@@ -388,6 +435,8 @@ function frame(t) {
   requestAnimationFrame(frame); const raw = (t - prev) / 1000, dt = Math.min(.05, raw || .016); prev = t; if (window.__c5.stop) return; padMenu();
   if (rp && state !== 'pause') { tm += dt; acc = 0; return runReplay(dt); }
   if (walk && state !== 'pause') { tm += dt; acc = 0; return walkOut(dt); }
+  if (cer) { tm += dt; return ceremonyStep(dt); }
+  if (rooming) { tm += dt; return roomStep(dt); }
   if (posing) { tm += dt; pose(); return draw(dt, 1); }
   if (state !== 'pause') { tm += dt; acc += dt; const i = state === 'play' ? input() : undefined; while (acc >= 1 / 60) { acc -= 1 / 60; M.step(1 / 60, i); if (state === 'play') record(); events(); } }
   if (state === 'play' && M.phase === 'goal') { celebrate += dt; if (pend && celebrate > 2.3) { pend = 0; replayGoal(); } }
@@ -395,5 +444,5 @@ function frame(t) {
   if (state === 'play' && raw < .2) { slow += raw; if (++n === 90) { if (slow / n > 1 / 45 && (quality > 1 || arena.wet)) { mirrorOk ? mirrorOk = false : quality = Math.max(1, quality - .35); resize(); } slow = n = 0; } }   // if the phone struggles, drop the reflections first, then resolution
   if (state !== 'menu' && !laying) hud(); draw(dt, acc * 60);
 }
-addEventListener('resize', resize); window.__c5 = { Mk, market, Car, seasonScreen, squad2, get walk() { return walk; }, get sky() { return sky; }, weather: w => arena.weather(w), arena, bodies, scene, cam, ren, cfg, save, cupScreen, Cup, get tie() { return tie; }, get rp() { return rp; }, runReplay, replayGoal, record, set celebrate(v) { celebrate = v; }, clearInput, get M() { return M; }, draw, hud, events, start, over, input, set state(s) { state = s; }, get state() { return state; } };
+addEventListener('resize', resize); window.__c5 = { subs, change, ceremony, trophyRoom, get cer() { return cer; }, get glory() { return glory; }, Mk, market, Car, seasonScreen, squad2, get walk() { return walk; }, get sky() { return sky; }, weather: w => arena.weather(w), arena, bodies, scene, cam, ren, cfg, save, cupScreen, Cup, get tie() { return tie; }, get rp() { return rp; }, runReplay, replayGoal, record, set celebrate(v) { celebrate = v; }, clearInput, get M() { return M; }, draw, hud, events, start, over, input, set state(s) { state = s; }, get state() { return state; } };
 dress(RIVALS[1 + Math.floor(Math.random() * 7)]); menu(); setStyle(); resize(); $('load').remove(); requestAnimationFrame(frame); Promise.all(['800 40px', '600 40px'].map(f => document.fonts.load(f + ' "Barlow Condensed"'))).then(() => dress(), () => {});

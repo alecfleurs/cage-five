@@ -40,7 +40,7 @@ export class Match {
     this.P = [];
     for (let t = 0; t < 2; t++) for (let r = 0; r < 5; r++) this.P.push({
       id: t * 5 + r, team: t, role: r, dir: t ? -1 : 1, x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, face: t ? Math.PI : 0,
-      cd: 0, slide: 0, down: 0, stam: 1, think: 0, ax: 0, az: 0, sp: false, dive: 0, dvz: 0, react: 0, hold: 0, kick: 0,
+      cd: 0, slide: 0, down: 0, stam: 1, fit: 1, think: 0, ax: 0, az: 0, sp: false, dive: 0, dvz: 0, react: 0, hold: 0, kick: 0,
       wx: 0, wz: 0, wt: 0, own: 0, skill: 0, skx: 0, skz: 0, skcd: 0, burst: 0, trip: 0, tricks: 0, jump: 0, hc: 0, wall: 0, beat: -1, seen: -1, off: practice && t === 1 && r > 0 && r < 4,
       a: (skills?.[t]?.[r] || AVERAGE).map(v => clamp((v - 5) / 5, -1, 1.2)) });
     this.b = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, px: 0, py: R, pz: 0, cx: 0, cz: 0, dip: 0 };
@@ -69,6 +69,8 @@ export class Match {
     if (this.human) this.ctrl = team === 0 ? s : this.P[4];
   }
 
+  // a change: the man in this place is replaced where he stands
+  sub(i, skills, fit = 1) { const p = this.P[i]; p.a = skills.map(v => clamp((v - 5) / 5, -1, 1.2)); p.fit = fit; p.stam = Math.min(p.stam + .5, .55 + .45 * fit); }
   park() { for (const p of this.P) if (p.off) { p.x = p.px = p.id * 3; p.z = p.pz = -60; p.vx = p.vz = 0; } }
   gain(p) {
     this.b.cx = this.b.cz = this.b.dip = 0; this.high = false;
@@ -438,8 +440,9 @@ export class Match {
     else if (p.slide > 0) { p.slide -= dt; const k = 1 - 1.6 * dt; p.vx *= k; p.vz *= k; p.x += p.vx * dt; p.z += p.vz * dt; if (p.slide <= 0) p.down = .42; }
     else {
       const help = this.owner && this.owner !== p && this.owner.team === p.team ? 1.08 : 1, run = p.sp && p.stam > .05 && hyp(p.ax, p.az) > .5;
-      p.stam = clamp(p.stam + (run ? -.12 : .12) * dt, 0, 1);
-      let v = (run ? 7.3 : 5.3) * (1 + p.a[0] * .055) * help * this.spd(p) * (this.owner === p ? .9 : 1);
+      p.stam = clamp(p.stam + (run ? -.12 : .06 + .06 * p.fit) * dt, 0, .55 + .45 * p.fit);
+      if (this.phase === 'play') p.fit = Math.max(.25, p.fit - dt / this.length * (p.role ? 1 : .3) * (.26 + .5 * (hyp(p.vx, p.vz) / 7) ** 2));      // tiring over the whole match
+      let v = (run ? 7.3 : 5.3) * (1 + p.a[0] * .055) * (.93 + .07 * p.fit) * help * this.spd(p) * (this.owner === p ? .9 : 1);
       if (p.burst > 0) v *= 1.1; if (p.down > 0) v *= .12; else if (p.trip > 0) v *= .15;
       const ex = p.ax * v - p.vx, ez = p.az * v - p.vz, e = hyp(ex, ez), a = (this.owner === p ? 24 : 29) * dt, k = e > a ? a / e : 1;
       p.vx += ex * k; p.vz += ez * k; p.x += p.vx * dt; p.z += p.vz * dt;
@@ -668,6 +671,7 @@ export class Match {
     }
     this.time += dt; this.swCd -= dt; if (this.oneTwo && this.time - this.oneTwo.t > 3) this.oneTwo = null;
     if (this.owner) { this.stats[this.owner.team].poss += dt; this.owner.own += dt; }
+    if (this.human && !this.rsub && this.time > this.length * .6 && !this.practice) { this.rsub = 1; this.P.slice(6).sort((a, b) => a.fit - b.fit).slice(0, 2).forEach(p => { p.fit = .97; p.stam = Math.max(p.stam, .8); this.emit('rsub', { p }); }); }      // the rivals bring on two fresh men
     this.assign();
     if (this.human) {
       if (!this.owner && !this.target && this.swCd <= 0) this.autoSwitch();
