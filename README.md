@@ -27,3 +27,5 @@ Version 0.9.0: backup file for all progress (`src/save.js` checks every field on
 Version 1.0.0: transfers, reserves, youth players, ageing and growth (`src/market.js`). `tools/careers.mjs` simulates whole careers, `tools/transfers.mjs` walks through the screens.
 
 Version 1.1.0: substitutions and tiredness, progress for every player from minutes and goals, season objectives (`src/objectives.js`), trophy room and ceremony (`src/trophies.js`). `tools/glory.mjs` and `tools/paths.mjs` walk through them.
+
+Version 1.2.0: formations and instructions (`src/tactics.js`), teammates that mark, run back and break forward, a page for every player with name, place, training focus and progress. `tools/shape.mjs` measures positioning, `tools/plans.mjs` compares formations, `tools/squad.mjs` walks through the screens.
