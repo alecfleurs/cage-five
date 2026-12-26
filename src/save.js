@@ -18,7 +18,7 @@ export function clean(raw) {
   // trophies: older saves only counted them
   const okT = t => !!t && (t.k === 'cup' || t.k === 'league') && whole(t.x, 2) && typeof t.team === 'string' && t.team.length <= 12 && whole(t.season) && (t.date === '' || /^\d{4}-\d\d-\d\d$/.test(t.date));
   o.trophies = Array.isArray(s.trophies) ? s.trophies.filter(okT).slice(-500) : [...o.won.flatMap((n, x) => Array.from({ length: Math.min(n, 99) }, () => ({ k: 'cup', x, team: o.team.name, season: 0, date: '' }))), ...(o.car ? o.car.hist.filter(h => h.pos === 1).map(h => ({ k: 'league', x: h.div, team: o.team.name, season: h.season, date: '' })) : [])];
-  o.pads = {}; for (const k of ['bS', 'bP', 'bR', 'bK']) { const p = s.pads?.[k]; if (Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && v >= 0 && v <= 1)) o.pads[k] = p; }
+  o.pads = {}; for (const k of ['bS', 'bP', 'bR', 'bK', 'bT', 'bC']) { const p = s.pads?.[k]; if (Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && v >= 0 && v <= 1)) o.pads[k] = p; }
   o.saved = typeof s.saved === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.saved) ? s.saved : ''; return o;
 }
 export const pack = (cfg, date) => JSON.stringify({ game: 'kick-off', format: 2, date, data: cfg });

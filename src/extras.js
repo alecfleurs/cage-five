@@ -2,7 +2,7 @@
 export function pad() {
   const g = [...(navigator.getGamepads?.() || [])].find(p => p && p.connected && p.buttons.length > 8); if (!g) return null; const b = i => !!g.buttons[i]?.pressed, x = g.axes[0] || 0, y = g.axes[1] || 0, d = Math.hypot(x, y), k = d > .2 ? Math.min(1, (d - .2) / .7) / d : 0;
   let ax = x * k, ay = y * k; if (b(14)) ax = -1; if (b(15)) ax = 1; if (b(12)) ay = -1; if (b(13)) ay = 1;
-  return { x: ax, z: ay, pass: b(0), shoot: b(1) || b(2), skill: b(3), sprint: b(5) || b(7), curl: b(4) || b(6), start: b(9), any: d > .3 || g.buttons.some(q => q.pressed) };
+  return { x: ax, z: ay, pass: b(0), shoot: b(1), skill: b(3), sprint: b(5) || b(7), curl: b(6), through: b(4), cross: b(2), start: b(9), any: d > .3 || g.buttons.some(q => q.pressed) };
 }
 // move the focus to the nearest button in a direction, so menus work with a gamepad, a keyboard or a TV remote
 export function focusMove(dx, dy, turned) {

@@ -33,7 +33,7 @@ canvas{display:block}
 #msg small{display:block;font-size:24px;font-weight:600;margin-top:8px;text-shadow:0 2px 0 var(--night)}
 .pad{position:absolute;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--ink);border:3px solid rgba(255,247,234,.65);background:rgba(27,20,48,.42)}
 .pad.on{background:rgba(255,247,234,.45)}
-#bS{border-color:var(--us)}#bR{border-color:rgba(255,247,234,.4)}#bK{border-color:var(--them)}#safe{position:absolute;right:var(--r);bottom:var(--b);width:0;height:0}
+#bS{border-color:var(--us)}#bR{border-color:rgba(255,247,234,.4)}#bK{border-color:var(--them)}#bT,#bC{border-color:#7fd6ff}#safe{position:absolute;right:var(--r);bottom:var(--b);width:0;height:0}
 #bP.two{background:var(--them);color:#2f2300;border-color:var(--them)}
 #base,#knob{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
 #base{width:116px;height:116px;border:3px solid rgba(255,247,234,.4);background:rgba(27,20,48,.25)}
@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
 #menu .row,#settings .row,#season .row{flex-wrap:wrap}.big{font-size:21px}#menu{background:linear-gradient(90deg,rgba(27,20,48,.95) 0 46%,rgba(27,20,48,.1) 66%)!important}
 .lay #hud>:not(#touch){display:none!important}.lay #touch .pad{border-style:dashed}#layout{inset:auto;top:var(--t);left:50%;transform:translateX(-50%);width:max-content;overflow:visible;justify-content:flex-start;background:rgba(27,20,48,.92);border-radius:12px;padding:14px 18px;gap:9px}
 #backup{background:rgba(27,20,48,.94)}#backup p{max-width:620px}#bakmsg{color:var(--them)}#backup .row,#bakask{flex-wrap:wrap}
-#settings,#season,#squad,#records,#video{background:rgba(27,20,48,.94);gap:9px}#season h1,#squad h1,#records h1,#settings h1{font-size:34px}#season p,#squad p{max-width:none}.set #bR,.set #bK{display:none}
+#settings,#season,#squad,#records,#video{background:rgba(27,20,48,.94);gap:9px}#season h1,#squad h1,#records h1,#settings h1{font-size:34px}#season p,#squad p{max-width:none}.set #bR,.set #bK,.set #bT,.set #bC{display:none}
 #sgrid,#rgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;width:100%;max-width:800px}#rgrid{max-width:640px}#sside p,#recs p{color:#cfc4dc;font-size:16px}#sside .me{color:var(--them)}
 #table,#sqt,#rect{border-spacing:0;font-size:17px;line-height:23px;width:100%}#table td{padding:0 6px;text-align:right;font-variant-numeric:tabular-nums}#table td:nth-child(2){text-align:left;width:40%}.hd td{color:#cfc4dc;font-size:14px}#table .me td{color:var(--them)}#table .up td:first-child{box-shadow:inset 4px 0 #58c48c}#table .dn td:first-child{box-shadow:inset 4px 0 var(--us)}.nm i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;box-shadow:0 0 0 1px rgba(255,247,234,.35)}
 #subgo{position:absolute;top:calc(var(--t) + 50px);left:var(--l);height:44px;padding:0 14px;border:0;border-radius:8px;background:rgba(27,20,48,.7);color:var(--ink);font:inherit;pointer-events:auto}
@@ -99,7 +99,7 @@ button:focus-visible{outline:3px solid var(--them);outline-offset:2px}
 #pk{position:absolute;top:calc(var(--t) + 42px);left:50%;transform:translateX(-50%);display:flex;gap:22px}#pk div{display:flex;gap:5px;background:rgba(27,20,48,.7);padding:6px 8px;border-radius:6px}
 #pk i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}#pk .a i.in{background:var(--k0)}#pk .b i.in{background:var(--k1)}#pk i.out{opacity:.35;background:linear-gradient(45deg,transparent 42%,var(--ink) 42% 58%,transparent 58%)}
 #hint{position:absolute;bottom:var(--b);left:50%;transform:translateX(-50%);width:max-content;max-width:42%;text-align:center;background:rgba(27,20,48,.75);border-radius:8px;padding:8px 14px}
-.pen #bP,.pen #bR{display:none}
+.pen #bP,.pen #bR,.pen #bT,.pen #bC{display:none}
 #rep{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;border:solid var(--night);border-width:34px 0;padding:0 var(--r) 8px var(--l);pointer-events:none;font-size:22px}#rep b{background:var(--us);color:#2a0a04;border-radius:5px;padding:0 12px}#rep span{opacity:.85;text-shadow:0 1px 3px #000}
 .sheet p{margin:0;max-width:300px}
 #help{gap:4px;font-size:16px;line-height:1.22;background:rgba(27,20,48,.96)}#help p{max-width:760px}@media (pointer:coarse){.kb{display:none}}#help b{color:var(--them)}
@@ -155,7 +155,7 @@ button.o,button.go,.chips button{border-radius:10px;transition:background .12s,t
     <div id="who"></div>
     <canvas id="radar" width="264" height="168" style="width:132px;height:84px"></canvas>
     <div id="touch"><div id="base"></div><div id="knob"></div>
-      <div class="pad" id="bR">Sprint</div><div class="pad" id="bP">Pass</div><div class="pad" id="bS">Shoot</div><div class="pad hide" id="bK">Skill</div></div>
+      <div class="pad" id="bR">Sprint</div><div class="pad" id="bP">Pass</div><div class="pad" id="bS">Shoot</div><div class="pad hide" id="bK">Skill</div><div class="pad hide" id="bT">Through</div><div class="pad hide" id="bC">Cross</div></div>
   </div>
   <div id="rep" class="hide"><b>Replay</b><button class="o hide" id="vidgo">Save as video</button><span id="rept">Tap to skip</span></div>
   <div id="walk" class="hide"></div>
@@ -215,14 +215,16 @@ button.o,button.go,.chips button{border-radius:10px;transition:background .12s,t
   </div>
   <div class="sheet hide" id="help">
     <p><b>Move</b> on the left half, hold <b>Sprint</b> to run. The bar over your player is stamina.</p>
-    <p><b>Pass:</b> tap to feet, hold for a ball ahead of the runner. Near the corners, hold it for a high cross. Tap twice for a one-two.</p>
+    <p><b>Pass:</b> tap to feet, tap twice for a one-two.</p>
+    <p><b>Through:</b> tap for a ball into space ahead of a runner, hold to lift it over the defence. Point where you want it.</p>
+    <p><b>Cross:</b> a high ball from anywhere. Near their goal it comes in at head height, further back it switches play. Hold for the farthest teammate. The yellow ring shows where to meet it.</p>
     <p><b>Shoot:</b> hold for power, push up or down for a corner. <b>Slide your thumb while holding to curl it.</b></p>
     <p><b>Header or volley:</b> press Shoot while a high ball is on its way to you.</p>
     <p><b>Skill:</b> tap it with a defender in front of you. Push up, down or back to choose the direction.</p>
     <p><b>Without the ball:</b> Switch changes player, Tackle slides, and holding Keeper sends your keeper out to the ball.</p>
     <p><b>Set pieces:</b> corners when a defender puts it off the end wall, free kicks and penalties for fouls.</p>
-    <p><b>Gamepad:</b> A pass, B or X shoot, Y skill or keeper, RB sprint, LB curl, Start pause.</p>
-    <p class="kb"><b>Keyboard:</b> arrows or WASD, J pass, K shoot, I curl, L skill or keeper, Shift sprint, P pause.</p>
+    <p><b>Gamepad:</b> A pass, B shoot, X cross, LB through, Y skill or keeper, RB sprint, LT curl, Start pause.</p>
+    <p class="kb"><b>Keyboard:</b> arrows or WASD, J pass, U through, H cross, K shoot, I curl, L skill or keeper, Shift sprint, P pause.</p>
     <div class="row"><button class="go" id="helpok">Got it</button></div>
   </div>
 </div>

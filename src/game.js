@@ -40,7 +40,7 @@ function dress(r = rival, away = false) {                            // put both
   $('nA').textContent = cfg.team.name; $('nB').textContent = r.name;
 }
 const flat = (g, c, o = 1) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; scene.add(m); share.noMirror.push(m); return m; };
-const ring = flat(new THREE.RingGeometry(.48, .62, 28), 0xffffff), next = flat(new THREE.RingGeometry(.5, .57, 28), 0xffffff, .55), opp = flat(new THREE.RingGeometry(.48, .56, 28), THEM, .8);
+const ring = flat(new THREE.RingGeometry(.48, .62, 28), 0xffffff), next = flat(new THREE.RingGeometry(.5, .57, 28), 0xffffff, .55), opp = flat(new THREE.RingGeometry(.48, .56, 28), THEM, .8), drop = flat(new THREE.RingGeometry(.62, .82, 32), 0xffd23f, .9);
 const tri = new THREE.Shape(); tri.moveTo(.75, -.2); tri.lineTo(1.08, 0); tri.lineTo(.75, .2); const arrow = flat(new THREE.ShapeGeometry(tri), 0xffffff);
 const bars = [0x1b1430, 0xffffff].map((c, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ color: c, depthTest: false, toneMapped: false, fog: false })); s.renderOrder = 5 + i; scene.add(s); share.noMirror.push(s); return s; });
 const TR = 14, trail = Array.from({ length: TR }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(R, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .32 * (1 - i / TR), depthWrite: false })); m.visible = false; scene.add(m); share.noMirror.push(m); return m; }), tp = [];
@@ -59,16 +59,16 @@ let quality = 2, mirrorOk = true, rects = null;
 
 // ---------- input ----------
 const buzz = p => { if (cfg.vib) try { navigator.vibrate?.(p); } catch {} };
-const keys = {}, held = { bS: null, bP: null, bR: null, bK: null }; let stick = null;
+const keys = {}, held = { bS: null, bP: null, bR: null, bK: null, bT: null, bC: null }; let stick = null;
 let laying = false, drag = null, slideAt = null, slid = false, usePad = false;
 const restStick = () => { for (const i of ['base', 'knob']) { $(i).style.left = (cfg.hand ? W - 104 : 104) + 'px'; $(i).style.top = H - 96 + 'px'; } };
 // button places: distance from the right and bottom edge, size, letter size. The user can move, resize and mirror them.
-const PADS = { bS: [50, 106, 88, 21], bP: [140, 46, 80, 20], bR: [138, 136, 68, 17], bK: [50, 191, 62, 17] };
+const PADS = { bS: [50, 106, 88, 21], bP: [140, 46, 80, 20], bR: [138, 136, 68, 17], bK: [50, 191, 62, 17], bT: [221, 48, 66, 15], bC: [212, 124, 64, 16] };      // bT and bC only show with the ball
 function placePads() {
   const k = [.84, 1, 1.2][cfg.size], right = $('safe').offsetLeft, bottom = $('safe').offsetTop;
   for (const id in PADS) { const [x, y, d, f] = PADS[id], own = cfg.pads[id], s = d * k, cx = own ? own[0] * W : cfg.hand ? W - right + x * k : right - x * k, cy = own ? own[1] * H : bottom - y * k, e = $(id).style; e.width = e.height = s + 'px'; e.fontSize = f * k + 'px'; e.right = e.bottom = 'auto'; e.left = clamp(cx, s / 2 + 4, W - s / 2 - 4) - s / 2 + 'px'; e.top = clamp(cy, s / 2 + 4, H - s / 2 - 4) - s / 2 + 'px'; } rects = null;
 }
-const zones = () => rects ||= ['bS', 'bP', 'bR', 'bK'].filter(i => $(i).offsetWidth).map(i => { const e = $(i); return [i, e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth / 2]; });
+const zones = () => rects ||= Object.keys(PADS).filter(i => $(i).offsetWidth).map(i => { const e = $(i); return [i, e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth / 2]; });
 const press = (i, id) => { held[i] = id; $(i).classList.toggle('on', id !== null); };
 stage.addEventListener('click', () => { if (cer) endCeremony(); });      // on click, not on touch: otherwise the same tap also presses the menu button that appears there
 stage.addEventListener('pointerdown', e => {
@@ -97,7 +97,7 @@ addEventListener('keyup', e => { keys[e.code] = 0; });
 function input() {
   let x = (keys.ArrowRight || keys.KeyD || 0) - (keys.ArrowLeft || keys.KeyA || 0), z = (keys.ArrowDown || keys.KeyS || 0) - (keys.ArrowUp || keys.KeyW || 0); const m = hyp(x, z); if (m > 1) { x /= m; z /= m; }
   if (stick) { const d = hyp(stick.x, stick.y); if (d > .15) { const k = Math.min(1, (d - .15) / .55) / d; x = stick.x * k; z = stick.y * k; } }
-  const r = { x, z, sprint: held.bR !== null || !!(keys.ShiftLeft || keys.ShiftRight), pass: held.bP !== null || !!keys.KeyJ, shoot: held.bS !== null || !!keys.KeyK, skill: held.bK !== null || !!keys.KeyL, curl: (held.bS !== null && slid) || !!keys.KeyI }, gp = pad(); if (gp) { for (const k of ['sprint', 'pass', 'shoot', 'skill', 'curl']) r[k] ||= gp[k]; if (hyp(gp.x, gp.z) > .05) { r.x = gp.x; r.z = gp.z; } }
+  const r = { x, z, sprint: held.bR !== null || !!(keys.ShiftLeft || keys.ShiftRight), pass: held.bP !== null || !!keys.KeyJ, shoot: held.bS !== null || !!keys.KeyK, skill: held.bK !== null || !!keys.KeyL, through: held.bT !== null || !!keys.KeyU, cross: held.bC !== null || !!keys.KeyH, curl: (held.bS !== null && slid) || !!keys.KeyI }, gp = pad(); if (gp) { for (const k of ['sprint', 'pass', 'shoot', 'skill', 'curl', 'through', 'cross']) r[k] ||= gp[k]; if (hyp(gp.x, gp.z) > .05) { r.x = gp.x; r.z = gp.z; } }
   const fk = M.phase === 'set' && M.set.kind === 'fk' && M.set.team === 0; if (M.half === 2 && !M.pen && !fk) { r.x = -r.x; r.z = -r.z; }      // after the change of ends: see turnOf
   if (fk) { r.z = r.x * M.P[0].dir; r.x = .6; if (Math.abs(r.z) < .2) r.z = 0; }      // behind the ball, left and right mean across the goal
   return r;
@@ -127,14 +127,14 @@ const show = id => { posing = id === 'team'; rooming = id === 'room'; laying = i
 const say = (a, b = '', t = 1.6, small = 0) => { const m = $('msg'); m.classList.toggle('sm', !!small); m.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; m.append(s); } m.classList.add('on'); msgT = t; };
 let lock; const wake = async on => { try { if (on) lock = await navigator.wakeLock?.request('screen'); else lock?.release(); } catch {} };
 function start(kind) {
-  audio(); if (cfg.help !== 3) { cfg.help = 3; save(); after = () => start(kind); return show('help'); }
+  audio(); if (cfg.help !== 4) { cfg.help = 4; save(); after = () => start(kind); return show('help'); }
   if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
   const so = kind === 'shootout', prac = kind === 'practice', c = kind === 'cup' && cfg.cup && !Cup.over(cfg.cup) ? cfg.cup : null, lg = kind === 'season' && cfg.car && !Car.done(cfg.car) ? cfg.car : null, nx = lg && Car.next(lg); tie = c ? 'cup' : lg ? 'season' : null;
   const any = Math.random(); sky = ['', 'clear', 'day', 'rain', 'snow'][cfg.weather] || (prac ? 'day' : any < .45 ? 'clear' : any < .75 ? 'day' : any < .92 ? 'rain' : 'snow'); choir?.weather(sky === 'rain');
   const n = c || lg ? SIDE : 5; setSide(n); const kitCheck = () => { if (sky === 'snow' && !cfg.weather && worn.some(w => w.shirt === '#ffffff')) { sky = 'clear'; arena.weather(sky); } };      // no white shirts on snow
   if (c) dress(team(Cup.opponent(c))); else if (lg) dress(team(nx.opp), !nx.home); else { const o = [1, 2, 3, 4, 5, 6, 7].map(team).filter(t => t.name !== rival.name); dress(o[Math.floor(Math.random() * o.length)]); }
   kitCheck(); M = new Match({ size: n, level: c ? Cup.strength(c) : lg ? Car.strength(lg) : prac ? 0 : cfg.level, rival: rival.style, length: prac ? 1e9 : cfg.half * 120, seed: Date.now(), style: cfg.style, pens: !!c || !lg && !!cfg.pens, shootout: so, practice: prac, weather: sky, setPieces: !!cfg.sets, tactics: [tacOf(n), n === SIDE ? rival.tac7 : rival.tac], tap: [.34, .5, .75][cfg.tap], skills: [Mk.matchSkills(cfg.car, cfg.team), lg ? Car.rivalSkills(lg, nx.opp) : rival.skills] }); const st = star({ ...rival, skills: M.P.slice(n).map(p => p.a.map(v => v * 5 + 5)) });
-  tasks = prac ? { 'One-two': 0, 'Skill move': 0, 'Cross': 0, 'Header or volley': 0, 'Curled shot': 0, 'Goal': 0 } : null; showTasks(); M.tally = []; M.rivals = [...rival.names]; M.f = { heads: 0, volleys: 0, curls: 0, sets: 0, tricks: 0, subGoals: 0 }; M.at = 0; M.on = Array.from({ length: n }, (_, i) => i); arena.weather(sky);
+  tasks = prac ? { 'One-two': 0, 'Skill move': 0, 'Through ball': 0, 'Cross': 0, 'Header or volley': 0, 'Curled shot': 0, 'Goal': 0 } : null; showTasks(); M.tally = []; M.rivals = [...rival.names]; M.f = { heads: 0, volleys: 0, curls: 0, sets: 0, tricks: 0, subGoals: 0 }; M.at = 0; M.on = Array.from({ length: n }, (_, i) => i); arena.weather(sky);
   M.crew = [...cfg.team.names.slice(0, so || prac ? n : SIDE).map((n, i) => cfg.car ? Mk.starter(cfg.car, cfg.team, i) : { n, s: cfg.team.skills[i], look: cfg.team.looks[i], gk: i === 0 }), ...(cfg.car && !so && !prac ? cfg.car.bench : [])].map((p, i) => ({ i, n: p.n, s: p.s, look: p.look, gk: p.gk, p, share: 0, goals: 0, fit: 1, slot: i })); $('subgo').classList.toggle('hide', M.crew.length <= M.n);
   clearInput(); state = 'play'; acc = 0; tp.length = 0; buf = []; clips = []; rp = null; lastMode = ''; hudKey = ''; show(''); rects = null; hud(true); wake(1);
   $('quit').textContent = tie ? 'Leave (replay this match later)' : prac ? 'End practice' : 'Quit match';
@@ -376,7 +376,7 @@ $('play').onclick = () => start('friendly'); $('again').onclick = () => { const 
 let setFrom = 'menu'; const setPage = t => { document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); document.querySelectorAll('[data-page]').forEach(d => d.classList.toggle('hide', d.dataset.page !== t)); $('setnote').classList.toggle('hide', t !== 'match' || setFrom === 'menu'); $('setpan').scrollTop = 0; };
 document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => setPage(b.dataset.tab); }); const toSettings = (f, t) => () => { setFrom = f; setPage(t); show('settings'); }; $('setgo').onclick = toSettings('menu', 'match'); $('setgo2').onclick = toSettings('paused', 'controls'); $('setok').onclick = () => show(setFrom);
 $('goals').onclick = () => { reel = clips.slice(); nextClip(); }; $('sty').onclick = () => { cfg.style = (cfg.style + 1) % 3; save(); syncAll(); setStyle(); say(STYLES[cfg.style].name, '', 1, 1); }; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = () => menu(); $('back').onclick = () => { const g = glory; glory = null; g ? ceremony(g, () => menu()) : menu(); };
-$('how').onclick = () => { after = null; show('help'); }; $('how2').onclick = () => { after = () => show('settings'); show('help'); }; $('helpok').onclick = () => { cfg.help = 3; save(); const f = after; after = null; f ? f() : show('menu'); };
+$('how').onclick = () => { after = null; show('help'); }; $('how2').onclick = () => { after = () => show('settings'); show('help'); }; $('helpok').onclick = () => { cfg.help = 4; save(); const f = after; after = null; f ? f() : show('menu'); };
 const syncs = [], syncAll = () => syncs.forEach(f => f()), setStyle = () => { $('sty').textContent = STYLES[cfg.style].name; if (M.human) M.style[0] = cfg.style; };
 document.querySelectorAll('[data-k]').forEach(r => { const k = r.dataset.k, sync = () => r.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === +cfg[k])); r.onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.v === undefined) return; const was = cfg[k]; cfg[k] = +b.dataset.v; save(); syncAll(); setStyle(); audio(); if (k === 'size') placePads(); if (k === 'hand') { if (was !== cfg.hand) for (const i in cfg.pads) cfg.pads[i][0] = 1 - cfg.pads[i][0]; save(); placePads(); restStick(); } if (k === 'gfx') { mirrorOk = true; quality = 2; resize(); } }; syncs.push(sync); sync(); });
 // browsers only send a click for the first finger, so with a thumb on the stick these two react to the touch itself
@@ -412,7 +412,7 @@ function runReplay(dt) {
 function events() {
   for (const e of M.ev) {
     if (state === 'menu') continue; const mine = e.p && e.p === M.ctrl;
-    if (e.type === 'kick') { tone(170, 60, .09, .5); hiss(1500, .04, .2); if (e.cross && !e.p.team) did('Cross'); }
+    if (e.type === 'kick') { tone(170, 60, .09, .5); hiss(1500, .04, .2); if (e.cross && !e.p.team) did('Cross'); if (e.through && !e.p.team) did('Through ball'); }
     else if (e.type === 'rsub') { const k = e.p.role, n = FRESH[Math.floor(Math.random() * FRESH.length)], old = nameOf(e.p); if (!M.rivals.includes(n)) { M.rivals[k] = n; bodies[M.n + k].setLook(10 + Math.floor(Math.random() * 990)); bodies[M.n + k].paint(worn[1], SHIRTNO[7 + k % 5], false); say(`${rival.name}: ${n} on for ${old}`, '', 1.4, 1); } }
     else if (e.type === 'shot') { if (!e.p.team) { M.sh = { p: e.p, how: e.how, curl: e.curl, dead: M.dead }; M.dead = false; } tone(150, 42, .16, .9); hiss(2400, .07, .45); swell(.45); if (!e.p.team && e.how && e.how !== 'foot') did('Header or volley'); if (!e.p.team && e.curl) did('Curled shot'); if (mine) buzz(22); }
     else if (e.type === 'wall') { if (e.v > 3) hiss(500, .16, Math.min(.6, e.v * .03)); }
@@ -449,6 +449,7 @@ function hud(force) {
   const att = pn ? pn.team === 0 : sp ? sp.team === 0 : M.owner ? M.owner.team === 0 : M.last === 0; if (att !== btnKey) { btnKey = att; $('bP').textContent = att ? 'Pass' : 'Switch'; $('bK').textContent = att ? 'Skill' : 'Keeper'; $('bS').textContent = att ? 'Shoot' : 'Tackle'; }
   if (att) { const l = held.bS !== null && slid || usePad && pad()?.curl ? 'Curl' : sp && sp.kind === 'corner' ? 'Cross' : 'Shoot'; if ($('bS').textContent !== l) $('bS').textContent = l; }
   const hide = !!pn || !!sp || wait, lp = M.lastPass, two = !!M.oneTwo || !!(lp && M.time - lp.t < M.tap && !M.owner); if ($('bK').classList.contains('hide') !== hide) { $('bK').classList.toggle('hide', hide); if (hide) press('bK', null); rects = null; }
+  const away = hide || !att; if ($('bT').classList.contains('hide') !== away) { for (const i of ['bT', 'bC']) { $(i).classList.toggle('hide', away); if (away) press(i, null); } rects = null; }
   $('bP').classList.toggle('two', two); if (att && !pn) { const l = two ? 'One-two' : 'Pass'; if ($('bP').textContent !== l) $('bP').textContent = l; }
   rg.clearRect(0, 0, 264, 168); rg.fillStyle = 'rgba(27,20,48,.6)'; rg.fillRect(0, 0, 264, 168); rg.strokeStyle = 'rgba(255,247,234,.5)'; rg.lineWidth = 2; rg.strokeRect(1, 1, 262, 166); rg.beginPath(); rg.moveTo(132, 0); rg.lineTo(132, 168); rg.stroke();
   const F = turnOf(false), X = x => 132 + x * F / HL * 124, Y = z => 84 + z * F / HW * 76, dot = (x, z, r, c) => { rg.fillStyle = c; rg.beginPath(); rg.arc(X(x), Y(z), r, 0, 7); rg.fill(); if (r === 7) { rg.strokeStyle = 'rgba(255,247,234,.75)'; rg.lineWidth = 1.5; rg.stroke(); } };
@@ -478,6 +479,7 @@ function draw(dt, a, V = M) {
   }
   if (c && V.phase === 'set') { arrow.visible = M.set.team === 0; const m = hyp(inp.x, inp.z); if (m > .2) arrow.rotation.z = -Math.atan2(inp.z, inp.x) - Fa; }
   if (M.pen) arrow.visible = M.pen.team === 0; if (arrow.visible && M.pen && M.pen.st === 'aim') arrow.rotation.z = -Math.atan2(clamp(inp.x, -1, 1) * .5, 1) - Fa;
+  const tg = c && !M.owner && M.last === 0 && V.phase === 'play' && M.target && M.target.team === 0 && (M.slip || M.long) ? M.meet(M.target) : null; drop.visible = !!tg; if (tg) { drop.position.set(tg.x, .032, tg.z); drop.scale.setScalar(1 + Math.sin(tm * 9) * .12); }      // where a through ball or long ball can be met
   next.visible = !!nm; if (nm) next.position.set(L(nm.px, nm.x), .03, L(nm.pz, nm.z));
   // cameras
   if (V.phase === 'set' && M.set.kind === 'fk') fkCam = { t: .85, x: b.x * F, z: b.z * F, d: (M.set.team ? -1 : 1) * F }; else if (fkCam && ((fkCam.t -= dt) < 0 || V.phase === 'goal' || rep)) fkCam = null;
