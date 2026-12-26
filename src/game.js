@@ -97,7 +97,8 @@ function input() {
   let x = (keys.ArrowRight || keys.KeyD || 0) - (keys.ArrowLeft || keys.KeyA || 0), z = (keys.ArrowDown || keys.KeyS || 0) - (keys.ArrowUp || keys.KeyW || 0); const m = hyp(x, z); if (m > 1) { x /= m; z /= m; }
   if (stick) { const d = hyp(stick.x, stick.y); if (d > .15) { const k = Math.min(1, (d - .15) / .55) / d; x = stick.x * k; z = stick.y * k; } }
   const r = { x, z, sprint: held.bR !== null || !!(keys.ShiftLeft || keys.ShiftRight), pass: held.bP !== null || !!keys.KeyJ, shoot: held.bS !== null || !!keys.KeyK, skill: held.bK !== null || !!keys.KeyL, curl: (held.bS !== null && slid) || !!keys.KeyI }, gp = pad(); if (gp) { for (const k of ['sprint', 'pass', 'shoot', 'skill', 'curl']) r[k] ||= gp[k]; if (hyp(gp.x, gp.z) > .05) { r.x = gp.x; r.z = gp.z; } }
-  if (M.phase === 'set' && M.set.kind === 'fk' && M.set.team === 0) { r.z = r.x * M.P[0].dir; r.x = .6; if (Math.abs(r.z) < .2) r.z = 0; }      // behind the ball, left and right mean across the goal
+  const fk = M.phase === 'set' && M.set.kind === 'fk' && M.set.team === 0; if (M.half === 2 && !M.pen && !fk) { r.x = -r.x; r.z = -r.z; }      // after the change of ends: see turnOf
+  if (fk) { r.z = r.x * M.P[0].dir; r.x = .6; if (Math.abs(r.z) < .2) r.z = 0; }      // behind the ball, left and right mean across the goal
   return r;
 }
 
@@ -165,9 +166,9 @@ function over() {
   $('again').textContent = tie ? 'Continue' : 'Play again';
   const add = o => { for (const r of M.tally) { const n = M.crew[r].n; o[n] = (o[n] || 0) + 1; } }, R = cfg.rec; $('gain').textContent = '';
   if (!only) { const [u, v] = M.score, win = a > b; R.p++; R[win ? 'w' : a < b ? 'l' : 'd']++; R.gf += u; R.ga += v; R.streak = win ? R.streak + 1 : 0; R.best = Math.max(R.best, R.streak); if (win && (!R.big || u - v > R.big[0] - R.big[1])) R.big = [u, v, rival.name]; for (const r of M.crew.keys()) if (M.tally.filter(x => x === r).length >= 3) R.hat++; add(R.scorers); }
-  if (tie === 'cup') { const c = cfg.cup; add(c.goals); if (Cup.finish(c, M.so ? [...M.score, ...pk] : [...M.score]) && Cup.over(c)) { cfg.won[c.level]++; if (cfg.car) { cfg.car.points += 5; $('gain').textContent = 'Cup won: 5 training points'; } glory = { k: 'cup', x: c.level, team: cfg.team.name, season: cfg.car ? cfg.car.season : 0, date: today() }; }
+  if (tie === 'cup') { const c = cfg.cup; add(c.goals); if (Cup.finish(c, M.so ? [...M.score, ...pk] : [...M.score]) && Cup.over(c)) { cfg.won[c.level]++; if (cfg.car) { cfg.car.points += 8; cfg.car.coins += 20; $('gain').textContent = 'Cup won: 8 training points, 20 coins'; } glory = { k: 'cup', x: c.level, team: cfg.team.name, season: cfg.car ? cfg.car.season : 0, date: today() }; }
     if (cfg.car) { const b = Mk.progress(cfg.car, cfg.team, M.crew, M.score[1] === 0); $('gain').textContent = [$('gain').textContent, ...b.map(better)].filter(Boolean).join('  ·  '); } $('again').dataset.next = 'cup'; }
-  else if (tie === 'season') { const c = cfg.car, nxt = Car.next(c); add(c.goals); const n = Car.play(c, ...M.score); const young = M.crew.filter(q => q.share >= .5 && q.p.age < Mk.YOUNG).length, g = Mk.afterMatch(c, cfg.team, ...M.score, Math.random, M.crew), ob = countGoals(c, { ...M.f, us: M.score[0], them: M.score[1], home: nxt.home, opp: nxt.opp, sky, young }); $('gain').textContent = [`${n} training point${n === 1 ? '' : 's'}, ${g.coins} coin${g.coins === 1 ? '' : 's'}`, ...g.better.map(better), ...ob.won.map(o => `Objective done: ${goalText(o)}, ${o.coins} coins`), ...(ob.all ? ['All three objectives: 5 training points'] : [])].join('  ·  '); if (Car.done(c) && Car.ranking(c)[0].i === 0) glory = { k: 'league', x: c.div, team: cfg.team.name, season: c.season, date: today() }; $('again').dataset.next = 'season'; } else delete $('again').dataset.next;
+  else if (tie === 'season') { const c = cfg.car, nxt = Car.next(c); add(c.goals); const n = Car.play(c, ...M.score); const young = M.crew.filter(q => q.share >= .5 && q.p.age < Mk.YOUNG).length, g = Mk.afterMatch(c, cfg.team, ...M.score, Math.random, M.crew), ob = countGoals(c, { ...M.f, us: M.score[0], them: M.score[1], home: nxt.home, opp: nxt.opp, sky, young }); $('gain').textContent = [`${n} training point${n === 1 ? '' : 's'}, ${g.coins} coin${g.coins === 1 ? '' : 's'}`, ...g.better.map(better), ...ob.won.map(o => `Objective done: ${goalText(o)}, ${o.coins} coins`), ...(ob.all ? ['All three objectives: 8 training points'] : [])].join('  ·  '); if (Car.done(c) && Car.ranking(c)[0].i === 0) glory = { k: 'league', x: c.div, team: cfg.team.name, season: c.season, date: today() }; $('again').dataset.next = 'season'; } else delete $('again').dataset.next;
   if (glory) { cfg.trophies.push(glory); cfg.trophies = cfg.trophies.slice(-500); $('again').textContent = 'Lift the trophy'; }
   const played = tie && cfg.car ? M.crew.filter(q => q.share > 0).sort((x, y) => (y.gain || 0) - (x.gain || 0)) : []; $('prog').classList.toggle('hide', !played.length);      // everyone's progress from this match
   $('prog').replaceChildren(el('span', 'rd', 'Progress'), ...played.map(q => { const d = el('div', 'pr'), up = was[q.i] + (q.gain || 0) >= 100; d.append(el('span', 'pn', q.n), el('small', '', `${Math.max(1, Math.round(q.share * M.length / 60))} min${q.goals ? `, ${q.goals} goal${q.goals > 1 ? 's' : ''}` : ''}`), up ? progBar(0, 100) : progBar(was[q.i], q.gain || 0), el('small', up ? 'up' : '', up ? 'Skill up' : `+${q.gain || 0}%`)); return d; })); tie = null; save();
@@ -417,7 +418,7 @@ function events() {
     else if (e.type === 'save') { hiss(500, .12, .5); swell(.7); if (M.phase === 'play' && M.shot) say(e.p.team ? 'Saved' : 'Great save', '', .8, 1); }
     else if (e.type === 'far') say('Too far out', 'Goals only count from closer in', 1.6, 1);
     else if (e.type === 'half') { whistle(2); clearInput(); say('Half time', M.score.join('-'), 1.9); }
-    else if (e.type === 'second') { if (state === 'play') { state = 'pause'; clearInput(); $('halft').textContent = `Half time: ${M.score.join('-')}`; fillStats($('hstats')); show('half'); wake(0); } }
+    else if (e.type === 'second') { buf = []; if (state === 'play') { state = 'pause'; clearInput(); $('halft').textContent = `Half time: ${M.score.join('-')}`; fillStats($('hstats')); show('half'); wake(0); } }
     else if (e.type === 'whistle') whistle(1);
     else if (e.type === 'goal') { whistle(2); swell(1.6); shake = .5; const own = e.p.team !== e.team; celebrate = 0; pend = cfg.replay && !tasks ? 1 : 0; if (!e.team) did('Goal'); choir?.hush(); if (!e.team && !own) { const w = M.on[e.p.role], f = M.f, h = M.sh; M.tally.push(w); M.crew[w].goals++; if (w >= M.n) f.subGoals++; if (h && h.p === e.p) { if (h.how === 'head') f.heads++; if (h.how === 'volley') f.volleys++; if (h.curl) f.curls++; if (h.dead) f.sets++; } } M.sh = null; M.dead = false; say(e.team ? `${rival.name} score` : 'Goal!', own ? 'Own goal' : nameOf(e.p), 2.8); try { navigator.vibrate?.(e.team ? 60 : [60, 50, 140]); } catch {} }
     else if (e.type === 'foul') { whistle(1); swell(.6); if (!e.set) say(e.pen ? 'Penalty!' : 'Foul', e.pen ? (e.p.team ? 'You take it' : `${rival.name} take it`) : '', 1.4, !e.pen); }
@@ -441,17 +442,20 @@ function hud(force) {
   const hide = !!pn || !!sp || wait, lp = M.lastPass, two = !!M.oneTwo || !!(lp && M.time - lp.t < M.tap && !M.owner); if ($('bK').classList.contains('hide') !== hide) { $('bK').classList.toggle('hide', hide); if (hide) press('bK', null); rects = null; }
   $('bP').classList.toggle('two', two); if (att && !pn) { const l = two ? 'One-two' : 'Pass'; if ($('bP').textContent !== l) $('bP').textContent = l; }
   rg.clearRect(0, 0, 264, 168); rg.fillStyle = 'rgba(27,20,48,.6)'; rg.fillRect(0, 0, 264, 168); rg.strokeStyle = 'rgba(255,247,234,.5)'; rg.lineWidth = 2; rg.strokeRect(1, 1, 262, 166); rg.beginPath(); rg.moveTo(132, 0); rg.lineTo(132, 168); rg.stroke();
-  const X = x => 132 + x / HL * 124, Y = z => 84 + z / HW * 76, dot = (x, z, r, c) => { rg.fillStyle = c; rg.beginPath(); rg.arc(X(x), Y(z), r, 0, 7); rg.fill(); if (r === 7) { rg.strokeStyle = 'rgba(255,247,234,.75)'; rg.lineWidth = 1.5; rg.stroke(); } };
+  const F = turnOf(false), X = x => 132 + x * F / HL * 124, Y = z => 84 + z * F / HW * 76, dot = (x, z, r, c) => { rg.fillStyle = c; rg.beginPath(); rg.arc(X(x), Y(z), r, 0, 7); rg.fill(); if (r === 7) { rg.strokeStyle = 'rgba(255,247,234,.75)'; rg.lineWidth = 1.5; rg.stroke(); } };
   for (const p of M.P) { if (p === M.ctrl) dot(p.x, p.z, 10, '#fff'); dot(p.x, p.z, 7, worn[p.team].shirt); } dot(M.b.x, M.b.z, 5, '#fff');
 }
+// The rules always have your team attack to the right. In the second half the picture and the stick are turned half a circle, so the teams have changed ends.
+// Everything below draws in turned coordinates: F is 1 or -1, and L gives a position in the picture
+const turnOf = rep => rep ? rp.clip.turn : cer || rooming || posing || walk || M.half !== 2 ? 1 : -1;
 function draw(dt, a, V = M) {
-  const L = (p, q) => p + (q - p) * a, b = V.b, rep = V !== M;
+  const b = V.b, rep = V !== M, F = turnOf(rep), Fa = F < 0 ? Math.PI : 0, L = (p, q) => (p + (q - p) * a) * F;
   V.P.forEach((p, i) => {
     const x = L(p.px, p.x), z = L(p.pz, p.z), body = bodies[i], party = cer && !p.team || V.phase === 'goal' && p.team === V.scorer.team || V.phase === 'over' && state === 'play' && V.score[p.team] > V.score[1 - p.team];
-    body.root.position.set(x, 0, z); body.root.rotation.y = -p.face;
+    body.root.position.set(x, 0, z); body.root.rotation.y = -p.face - Fa;
     body.apply(animate(men[i], p, dt, tm, { look: Math.atan2(b.z - p.z, b.x - p.x) - p.face, hold: p.role === 0 && V.owner === p, calm: posing || !!walk || !!cer, party, lift: cer && i === 4 ? cer.up : undefined, scorer: party && p === V.scorer }));
   });
-  const bx = L(b.px, b.x), by = L(b.py, b.y), bz = L(b.pz, b.z); const d = hyp(bx - ball.position.x, bz - ball.position.z);
+  const bx = L(b.px, b.x), by = L(b.py, b.y) * F, bz = L(b.pz, b.z); const d = hyp(bx - ball.position.x, bz - ball.position.z);
   if (d > 1e-4 && d < 3) { const ax = new THREE.Vector3(bz - ball.position.z, 0, -(bx - ball.position.x)).normalize(); ball.rotateOnWorldAxis(ax, d / (R * 1.25)); }
   ball.position.set(bx, by + R * .25, bz);
   if (hyp(b.vx, b.vz) > 14 && !V.owner) tp.unshift([bx, by, bz]); else tp.pop(); tp.length = Math.min(tp.length, TR); trail.forEach((t, i) => { t.visible = !!tp[i]; if (tp[i]) { t.position.set(...tp[i]); t.scale.setScalar(1 - i / TR); } });
@@ -459,15 +463,15 @@ function draw(dt, a, V = M) {
   const o = V.owner; opp.visible = !!o && o.team === 1 && !!c; if (opp.visible) opp.position.set(L(o.px, o.x), .03, L(o.pz, o.z));
   let nm = null; const inp = c ? input() : null;
   if (c) {
-    const x = L(c.px, c.x), z = L(c.pz, c.z); ring.position.set(x, .035, z); arrow.position.set(x, .035, z); arrow.rotation.z = -c.face;
+    const x = L(c.px, c.x), z = L(c.pz, c.z); ring.position.set(x, .035, z); arrow.position.set(x, .035, z); arrow.rotation.z = -c.face - Fa;
     const ch = M.charge, f = ch || c.stam, w = ch ? 1.3 : .9; bars[0].position.set(x, 2.25, z); bars[0].scale.set(w + .08, .2, 1); bars[1].position.set(x, 2.25, z); bars[1].center.set(.5 / Math.max(f, .02), .5); bars[1].scale.set(w * Math.max(f, .02), .12, 1); bars[1].material.color.set(ch > .92 ? 0xff2e2e : ch ? 0xff9b3c : c.stam < .25 ? 0xff7a6a : 0x8ff0c0);
     if (M.owner === c) { const m = hyp(inp.x, inp.z); nm = m > .25 ? M.pickMate(c, inp.x / m, inp.z / m) : M.pickMate(c, Math.cos(c.face), Math.sin(c.face)); }
   }
-  if (c && V.phase === 'set') { arrow.visible = M.set.team === 0; const m = hyp(inp.x, inp.z); if (m > .2) arrow.rotation.z = -Math.atan2(inp.z, inp.x); }
-  if (M.pen) arrow.visible = M.pen.team === 0; if (arrow.visible && M.pen && M.pen.st === 'aim') arrow.rotation.z = -Math.atan2(clamp(inp.x, -1, 1) * .5, 1);
+  if (c && V.phase === 'set') { arrow.visible = M.set.team === 0; const m = hyp(inp.x, inp.z); if (m > .2) arrow.rotation.z = -Math.atan2(inp.z, inp.x) - Fa; }
+  if (M.pen) arrow.visible = M.pen.team === 0; if (arrow.visible && M.pen && M.pen.st === 'aim') arrow.rotation.z = -Math.atan2(clamp(inp.x, -1, 1) * .5, 1) - Fa;
   next.visible = !!nm; if (nm) next.position.set(L(nm.px, nm.x), .03, L(nm.pz, nm.z));
   // cameras
-  if (V.phase === 'set' && M.set.kind === 'fk') fkCam = { t: .85, x: b.x, z: b.z, d: M.set.team ? -1 : 1 }; else if (fkCam && ((fkCam.t -= dt) < 0 || V.phase === 'goal' || rep)) fkCam = null;
+  if (V.phase === 'set' && M.set.kind === 'fk') fkCam = { t: .85, x: b.x * F, z: b.z * F, d: (M.set.team ? -1 : 1) * F }; else if (fkCam && ((fkCam.t -= dt) < 0 || V.phase === 'goal' || rep)) fkCam = null;
   const mode = cer ? 'cer' : rooming ? 'room' : posing ? 'pose' : walk ? 'walk' : rep ? 'rep' + rp.cam : V.phase === 'pen' ? 'pen' + M.pen.team + M.pen.st.replace(/run|fly|done/, 'aim') : V.phase === 'goal' && celebrate > .7 ? 'hero' : fkCam ? 'fk' : 'tv', cut = mode !== lastMode; lastMode = mode;
   let f = 34; const px = cam.position;
   if (mode === 'cer') { const a = clamp(cer.t / 9, 0, 1); px.set(Math.sin(cer.t * .16) * 2.4, 1.35 + a * .5, 7.4 - a * .8); look.set(0, 1.45, 0); f = 34; }
@@ -476,26 +480,26 @@ function draw(dt, a, V = M) {
   else if (mode === 'walk') { const t = walk.t; px.set(4.2 - t * .5, 1.5 + t * .12, 2.6 + t * .75); look.set(-.2, 1.25, -5.5 + t * 1.2); f = 40; }
   else if (mode === 'fk') { const a = Math.atan2(-fkCam.z, fkCam.d * HL - fkCam.x); px.set(fkCam.x - Math.cos(a) * 6.2 - Math.sin(a) * 1.1, 2.7, fkCam.z - Math.sin(a) * 6.2 + Math.cos(a) * 1.1); look.set(fkCam.d * HL, 1, 0); f = 40; }
   else if (mode === 'tv') {
-    const big = HL - 23, z = [.7, 1, 1.28][cfg.cam] * (1 - big * .002), end = clamp((Math.abs(bx) - 9 - big) / 9, 0, 1), lead = V.phase === 'play' ? clamp(b.vx * .22, -3, 3) : 0, lim = [19, 15.5, 12][cfg.cam] + big * 1.05;
+    const big = HL - 23, z = [.7, 1, 1.28][cfg.cam] * (1 - big * .002), end = clamp((Math.abs(bx) - 9 - big) / 9, 0, 1), lead = V.phase === 'play' ? clamp(b.vx * F * .22, -3, 3) : 0, lim = [19, 15.5, 12][cfg.cam] + big * 1.05;
     f = 34 - end * 5; want.set(clamp(bx + lead, -lim, lim), 0, clamp(bz * [.8, .55, .4][cfg.cam], -8 - big * .55, 8 + big * .55)); cut ? at.copy(want) : at.lerp(want, Math.min(1, dt * 3.2));
     shake = Math.max(0, shake - dt); const q = shake * .5; px.set(at.x * .93 + (Math.random() - .5) * q, 15.5 * z + (Math.random() - .5) * q, at.z * .72 + 25 * z); look.set(at.x, 0, at.z + .6);
   } else if (mode === 'hero') {                        // close on the scorer
-    const w = V.scorer, x = L(w.px, w.x), z = L(w.pz, w.z); const near = z > 5 ? -1 : 1; want.set(x + 1.5 * w.dir, 1.6, z + near * 6.6); cut ? px.copy(want) : px.lerp(want, Math.min(1, dt * 4)); look.set(x, 1.75, z); f = 32;
+    const w = V.scorer, x = L(w.px, w.x), z = L(w.pz, w.z); const near = z > 5 ? -1 : 1; want.set(x + 1.5 * w.dir * F, 1.6, z + near * 6.6); cut ? px.copy(want) : px.lerp(want, Math.min(1, dt * 4)); look.set(x, 1.75, z); f = 32;
   } else if (mode.startsWith('pen')) {                 // behind the taker
-    const d = M.pen.dir; px.set(d * (HL - SPOT - 6.8), 2.9, d * 1.5); look.set(d * HL, .95, 0); f = 38 - Math.min(1, M.pen.st === 'aim' ? 0 : 1) * 4;
+    const d = M.pen.dir * F; px.set(d * (HL - SPOT - 6.8), 2.9, d * 1.5); look.set(d * HL, .95, 0); f = 38 - Math.min(1, M.pen.st === 'aim' ? 0 : 1) * 4;
   } else {
-    const s = rp.clip.side, near = clamp((rp.t - rp.clip.goal + 90) / 60, 0, 1);
+    const s = rp.clip.side * F, near = clamp((rp.t - rp.clip.goal + 90) / 60, 0, 1);
     if (rp.cam === 0) { px.set(s * (HL + 3.4), 3.6, 4.6); want.set(bx, .7, bz); f = 46 - near * 12; }                       // behind the net
     else if (rp.cam === 1) { want.set(bx, .7, bz); const q = new THREE.Vector3(clamp(bx - s * 3, 3 - HL, HL - 3), 3.4 - near, HW + 3.5); cut ? px.copy(q) : px.lerp(q, Math.min(1, dt * 2.5)); f = 36 - near * 14; }   // touchline zoom
     else { want.set(bx + s * 2, .8, bz * .8); const q = new THREE.Vector3(bx - s * 8, 3.4, bz + (bz > 0 ? -2.5 : 2.5)); if (cut) px.copy(q); else if (rp.t < rp.clip.goal - 25) px.lerp(q, Math.min(1, dt * 4)); f = 42 - near * 6; }                       // chasing the attack
     cut ? look.copy(want) : look.lerp(want, Math.min(1, dt * 9));
   }
   fov = cut ? f : fov + (f - fov) * Math.min(1, dt * 3); if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.lookAt(look);
-  arena.time.value = tm; arena.hype.value = hype; arena.tick(dt, b); hype = Math.max(0, hype - dt * .5); if (choir && state === 'play' && M.phase === 'play' && !cfg.mute && !tasks) choir.tick(clamp(.45 + (M.score[0] - M.score[1]) * .2, 0, 1)); if (crowdGain) crowdGain.gain.setTargetAtTime(state === 'play' ? .035 + hype * .16 : .012, ac.currentTime, .12);
+  arena.time.value = tm; arena.hype.value = hype; arena.tick(dt, F > 0 ? b : { ...b, x: -b.x, z: -b.z, vx: -b.vx, vz: -b.vz }); hype = Math.max(0, hype - dt * .5); if (choir && state === 'play' && M.phase === 'play' && !cfg.mute && !tasks) choir.tick(clamp(.45 + (M.score[0] - M.score[1]) * .2, 0, 1)); if (crowdGain) crowdGain.gain.setTargetAtTime(state === 'play' ? .035 + hype * .16 : .012, ac.currentTime, .12);
   arena.mirror(cam); ren.render(scene, cam);
 }
 function replayGoal() {                                // the clip runs from about 2.7 s before the goal until just after it
-  const from = buf.length - Math.round(celebrate * 60), s = Math.max(0, from - CLIP), clip = { f: buf.slice(s, from + 40), goal: from - s, side: M.conceder ? 1 : -1, cam: clips.length % 3 };
+  const from = buf.length - Math.round(celebrate * 60), s = Math.max(0, from - CLIP), clip = { f: buf.slice(s, from + 40), goal: from - s, side: M.conceder ? 1 : -1, turn: turnOf(false), cam: clips.length % 3 };
   if (clip.f.length < 60) return; clips.push(clip); play(clip, () => { M.pt = Math.min(M.pt, .1); });
 }
 function pose() {                                      // the squad lines up beside the editor
@@ -524,5 +528,5 @@ function frame(t) {
   if (state === 'play' && raw < .2) { slow += raw; if (++n === 90) { if (slow / n > 1 / 45 && (quality > 1 || arena.wet)) { mirrorOk ? mirrorOk = false : quality = Math.max(1, quality - .35); resize(); } slow = n = 0; } }   // if the phone struggles, drop the reflections first, then resolution
   if (state !== 'menu' && !laying) hud(); draw(dt, acc * 60);
 }
-addEventListener('resize', resize); window.__c5 = { lineup, bestTeam, manScreen, Tac, change, ceremony, trophyRoom, get cer() { return cer; }, get glory() { return glory; }, Mk, market, Car, seasonScreen, squad2, get walk() { return walk; }, get sky() { return sky; }, weather: w => arena.weather(w), get arena() { return arena; }, setSide, bodies, scene, cam, ren, cfg, save, cupScreen, Cup, get tie() { return tie; }, get rp() { return rp; }, runReplay, replayGoal, record, set celebrate(v) { celebrate = v; }, clearInput, get M() { return M; }, draw, hud, events, start, over, input, set state(s) { state = s; }, get state() { return state; } };
+addEventListener('resize', resize); window.__c5 = { turnOf, ball, lineup, bestTeam, manScreen, Tac, change, ceremony, trophyRoom, get cer() { return cer; }, get glory() { return glory; }, Mk, market, Car, seasonScreen, squad2, get walk() { return walk; }, get sky() { return sky; }, weather: w => arena.weather(w), get arena() { return arena; }, setSide, bodies, scene, cam, ren, cfg, save, cupScreen, Cup, get tie() { return tie; }, get rp() { return rp; }, runReplay, replayGoal, record, set celebrate(v) { celebrate = v; }, clearInput, get M() { return M; }, draw, hud, events, start, over, input, set state(s) { state = s; }, get state() { return state; } };
 setSide(SIDE); dress(RIVALS[1 + Math.floor(Math.random() * 7)]); menu(); setStyle(); resize(); $('load').remove(); requestAnimationFrame(frame); Promise.all(['800 40px', '600 40px'].map(f => document.fonts.load(f + ' "Barlow Condensed"'))).then(() => dress(), () => {});

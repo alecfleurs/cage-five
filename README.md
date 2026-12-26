@@ -35,3 +35,5 @@ Version 2.0.0: seven a side for career and cups on a 56 x 34 m pitch, five a sid
 Version 2.1.0: one Line-up screen for squad, substitutions and tactics (`lineup` in `src/game.js`), strength per position and best team (`rate`, `pickTeam` in `src/market.js`), transfers with the rival clubs and sale of any player (`buyFrom`, `sellMan`), closer camera for seven a side. `tools/lineup.mjs` walks through it.
 
 Version 2.2.0: two halves with a break (`interval` in `src/sim.js`), 2 minutes each by default.
+
+Version 2.3.0: teams change ends at half-time (`turnOf` in `src/game.js` turns the picture and the controls), better pay, cheaper signings and higher resale values.

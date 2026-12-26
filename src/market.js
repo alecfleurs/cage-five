@@ -3,13 +3,13 @@
 // xp progress to the next skill point 0-99, g goals since he last improved, ap matches played, gl goals in your team.
 // fo skills he works on (at most two), mi minutes in full matches x 100, s0 skills when he joined, lg progress from the last matches,
 // hs every change of a skill: season d, match r, skill k, new value v, why w (0 matches, 1 training points, 2 age).
-import { pick } from './objectives.js'; import { SIDE, RIVALS } from './teams.js';
+import { pick } from './objectives.js'; import { SIDE, RIVALS } from './teams.js'; import { level } from './career.js';
 export const BENCH = 5, LIST = 5, GROW = [8, 6, 4], YOUNG = 23, OLD = 32;
 const FIRST = ['Milan', 'Goran', 'Dusan', 'Petar', 'Ilija', 'Tomas', 'Jakub', 'Marek', 'Andrei', 'Radu', 'Emre', 'Kerem', 'Yusuf', 'Karim', 'Amine', 'Moussa', 'Kwame', 'Jamal', 'Andre', 'Rafa', 'Diego', 'Santi', 'Bruno', 'Caio', 'Enzo', 'Marco', 'Luca', 'Theo', 'Hugo', 'Oscar', 'Elias', 'Anton', 'Mika', 'Aleksi', 'Noah', 'Ben', 'Owen', 'Declan', 'Kenji', 'Haru', 'Minho', 'Ravi', 'Arjun', 'Samir', 'Omar', 'Zoran', 'Bojan', 'Vedran', 'Ivo', 'Matej', 'Adem', 'Alvaro', 'Amir', 'Ante', 'Arda', 'Artur', 'Aziz', 'Benat', 'Bilal', 'Boris', 'Bram', 'Carlo', 'Cem', 'Damir', 'Dario', 'Denis', 'Deniz', 'Dejan', 'Dino', 'Edin', 'Eero', 'Emir', 'Erik', 'Fabio', 'Farid', 'Felipe', 'Florin', 'Gael', 'Gabor', 'Gino', 'Hamza', 'Hannes', 'Igor', 'Ilya', 'Imre', 'Ismail', 'Ivan', 'Jan', 'Janek', 'Jarek', 'Joao', 'Jovan', 'Juan', 'Kacper', 'Kaan', 'Karlo', 'Klaus', 'Koen', 'Kosta', 'Kofi', 'Laszlo', 'Lorenzo', 'Lovro', 'Malik', 'Mane', 'Marcin', 'Mario', 'Mate', 'Mehdi', 'Mihai', 'Miro', 'Musa', 'Nabil', 'Nico', 'Nils', 'Okan', 'Ondrej', 'Paco', 'Pascal', 'Pau', 'Piotr', 'Raul', 'Remi', 'Rino', 'Roko', 'Said', 'Sergi', 'Simon', 'Sorin', 'Stipe', 'Tadej', 'Tibor', 'Tomek', 'Toni', 'Tyler', 'Umut', 'Vasil', 'Vito', 'Viktor', 'Willem', 'Xavi', 'Yanis', 'Yann', 'Youri', 'Zlatko', 'Zsolt'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, int = (rnd, n) => Math.floor(rnd() * n), SHAPE = { gk: [0, 1, -1.5, 2.6], back: [0, 0, -1.3, 2], wing: [1.8, .8, -.3, -1.4], striker: [.6, -.3, 2.2, -1.8] };
 export const kind = p => { if (p.gk) return 'Keeper'; const [a, b, c, d] = p.s; return d >= Math.max(a, b, c) ? 'Back' : c >= Math.max(a, b) ? 'Striker' : 'Wing'; };
-export const worth = p => { const q = p.s.reduce((a, v, k) => a + (p.gk && k === 2 ? 0 : Math.max(0, v - 3) ** 2), 0) / 3; return Math.max(1, Math.round(q * (p.age < 29 ? 1 : p.age < OLD ? .75 : .4) + (p.age < YOUNG ? p.tal * 2 : 0))); };
-export const price = p => Math.ceil(worth(p) * 1.25), sale = p => Math.max(1, Math.floor(worth(p) * .7));
+export const worth = p => { const q = p.s.reduce((a, v, k) => a + (p.gk && k === 2 ? 0 : Math.max(0, v - 3) ** 2), 0) / 3, star = 1 + Math.max(0, q - 24) / 26; return Math.max(1, Math.round(q * star * (p.age < 29 ? 1 : p.age < OLD ? .9 : p.age < 35 ? .65 : .4) + (p.age < YOUNG ? p.tal * 2 : 0))); };
+export const price = p => Math.ceil(worth(p) * 1.05), sale = p => Math.max(1, Math.floor(worth(p) * .9));
 export function person(rnd, taken, { base = 5, youth = false, gk } = {}) {
   const free = FIRST.filter(n => !taken.includes(n)), n = free.length ? free[int(rnd, free.length)] : unique(FIRST[int(rnd, FIRST.length)], taken), keeper = gk ?? rnd() < .2, sh = SHAPE[keeper ? 'gk' : ['back', 'wing', 'wing', 'striker'][int(rnd, 4)]];
   const age = youth ? 16 + int(rnd, 2) : 18 + int(rnd, 16), b = youth ? 4 : base + (rnd() - .5) * 2.4 - (age < 21 ? .8 : 0); return complete({ n, s: sh.map(d => clamp(Math.round(b + d * (youth ? .7 : 1) + (rnd() - .5) * 1.4), 1, 10)), age, tal: youth ? 2 + (rnd() < .45 ? 1 : 0) : 1 + int(rnd, 3), gk: keeper, xp: 0, g: 0, ap: 0, gl: 0, look: 10 + int(rnd, 990) }, true);
@@ -31,9 +31,9 @@ export function pickTeam(men, lines) {
 const hash = t => [...t].reduce((a, q) => (a * 31 + q.charCodeAt(0)) % 99991, 7);
 export const faceOf = n => 10 + hash(n) % 990;
 export const newClubs = () => RIVALS.map((r, i) => i ? { out: 0, p: r.names.map((n, k) => ({ n, s: [...r.skills[k]], look: faceOf(n), age: 19 + hash(n + i) % 14, tal: 1 + hash(i + n) % 3, gk: k === 0 })) } : null);
-const step = c => c.div + Math.min(1, c.hist.filter(h => h.div === 2).length);
+const step = level;
 export const rivalMan = (c, i, k) => { const m = c.riv[i].p[k]; return { ...m, s: m.s.map(v => Math.min(10, v + step(c))) }; };
-export const ask = p => Math.ceil(worth(p) * 1.6), MAXOUT = 2;
+export const ask = p => Math.ceil(worth(p) * 1.25), MAXOUT = 2;
 const unique = (n, taken) => { if (!taken.includes(n)) return n; for (let i = 2; i < 99; i++) { const q = n.slice(0, 9) + ' ' + i; if (!taken.includes(q)) return q; } return n; };
 const rivals = c => (c.riv || []).flatMap(r => r ? r.p.map(p => p.n) : []);
 export function buyFrom(c, team, i, k, rnd = Math.random) {
@@ -74,7 +74,9 @@ export const modern = p => { if (!p || typeof p !== 'object' || p.xp !== undefin
 // gives a career from before transfers everything it needs
 export function upgrade(c, team, rnd = Math.random) {
   for (const i of [5, 6]) { const others = [...team.names.filter((_, k) => k !== i), ...['bench', 'market'].flatMap(k => (c[k] || []).map(p => p.n)), c.youth?.n]; if (others.includes(team.names[i])) team.names[i] = ['Lazar', 'Uros', 'Nemanja', 'Mihajlo', 'Relja', 'Danilo'].find(n => !others.includes(n)) || team.names[i]; }
-  c.coins ??= 6 + c.div * 8; c.meta ??= META.map(m => ({ ...m })); c.bench ??= []; c.meta = c.meta.map((m, i) => complete(m, team.skills[i])); c.bench = c.bench.map(p => complete(p)); if (c.youth === undefined) c.youth = person(rnd, [...team.names], { youth: true, gk: false }); if (!c.market) refresh(c, team, rnd); c.riv ??= newClubs(); c.obj ??= pick(c, rnd); return c; }
+  c.coins ??= 10 + c.div * 10;
+  if (c.pay !== 2) { const n = (c.season - 1) * 14 + c.rd; if (n) { c.coins += Math.min(60, 10 + n * 3); c.points += Math.min(30, 4 + n); } c.pay = 2; }      // a career from before the better pay of 2.3 gets part of the difference
+  c.meta ??= META.map(m => ({ ...m })); c.bench ??= []; c.meta = c.meta.map((m, i) => complete(m, team.skills[i])); c.bench = c.bench.map(p => complete(p)); if (c.youth === undefined) c.youth = person(rnd, [...team.names], { youth: true, gk: false }); if (!c.market) refresh(c, team, rnd); c.riv ??= newClubs(); c.obj ??= pick(c, rnd); return c; }
 export const starter = (c, team, i) => ({ n: team.names[i], s: team.skills[i], look: team.looks[i], ...c.meta[i] });
 export function swap(c, team, i, b) { const out = starter(c, team, i), p = c.bench[b]; if (!p) return false; team.names[i] = p.n; team.skills[i] = p.s; team.looks[i] = p.look; c.meta[i] = metaOf(p); c.bench[b] = out; return true; }
 export function move(c, team, i, j) { for (const a of [team.names, team.skills, team.looks, c.meta]) [a[i], a[j]] = [a[j], a[i]]; }
@@ -96,12 +98,12 @@ export const aims = p => { const can = [0, 1, 2, 3].filter(k => p.s[k] < 10 && !
 const improve = (p, rnd) => { const can = aims(p), k = p.g >= 2 && can.includes(2) && rnd() < .55 ? 2 : can.sort((a, b) => p.s[b] + rnd() * 5 - p.s[a] - rnd() * 5)[0]; if (k === undefined) return null; p.s[k]++; return { n: p.n, k, v: p.s[k] }; };
 // after a league match: coins, and progress for everyone who played. Call after career.play.
 export function afterMatch(c, team, us, them, rnd = Math.random, crew = null) {
-  const coins = (us > them ? 2 : us === them ? 1 : 0) + (us > them && c.div ? 1 : 0); c.coins += coins; const better = [];
+  const coins = (us > them ? 4 + c.div : us === them ? 3 : 2) + Math.min(3, us); c.coins += coins; const better = [];
 better.push(...progress(c, team, crew || team.names.map((_, i) => ({ i, share: 1, goals: 0 })), them === 0, rnd)); if (c.rd % 2 === 0) refresh(c, team, rnd); return { coins, better };
 }
 // between seasons: prize money, everyone a year older, veterans lose a little, one new youth player
 export function afterSeason(c, team, pos, rnd = Math.random) {
-  const prize = ([14, 10, 7, 4][pos - 1] || 2) + c.div * 2, slower = []; c.coins += prize;
+  const prize = ([22, 16, 11, 7][pos - 1] || 5) + c.div * 3, slower = []; c.coins += prize;
   const year = (m, p) => { m.age++; if (m.age >= OLD) for (let q = m.age >= 35 ? 2 : 1; q > 0; q--) { const k = [0, 0, 1, 2, 3][int(rnd, 5)]; if (p.s[k] > 1) { p.s[k]--; note(c, m, k, p.s[k], 2); slower.push({ n: p.n, k, v: p.s[k] }); } } };
   c.meta.forEach((m, i) => year(m, { n: team.names[i], s: team.skills[i] })); c.bench.forEach(p => year(p, p)); c.youth = null; for (const r of c.riv || []) if (r) { r.out = 0; r.p = r.p.map(m => m.age < 35 ? { ...m, age: m.age + 1 } : { ...m, n: person(rnd, [...everyone(c, team), ...rivals(c)]).n, age: 19 + int(rnd, 3), look: 10 + int(rnd, 990) }); }
   c.youth = person(rnd, [...everyone(c, team), ...rivals(c)], { youth: true }); refresh(c, team, rnd); c.obj = pick(c, rnd); return { prize, slower, youth: c.youth };
