@@ -38,7 +38,7 @@ export class Match {
   constructor({ level = 1, length = 180, human = true, seed = 1, style = 1, rival = 1, pens = false, shootout = false, skills = null, weather = 'clear', practice = false, setPieces = true, tap = .5, tactics = null, size = 5 } = {}) {
     setPitch(size); this.n = size; this.L = HL; this.q = HL / 23; this.far = 0; this.orig = null;
     this.tac = [0, 1].map(t => tactics?.[t]?.at.length === size - 1 ? tactics[t] : makeTac(0, {}, size)); this.turn = { t: -1, at: -9 }; this.side = -1; this.outlet = [null, null];
-    this.lv = [{ ...LEVELS[1], gk: 1 }, levelAt(level + Math.min(1, level) * (size > 5 ? .5 : .1))]; this.lv[1].gk = levelAt(level).gk; this.length = length; this.human = human;
+    this.lv = [{ ...LEVELS[1], gk: 1 }, levelAt(level + Math.min(1, level) * (size > 5 ? .5 : .1))]; this.lv[1].gk = levelAt(level).gk; this.length = length; this.half = 1; this.human = human;
     this.s = seed >>> 0 || 1; this.style = [style, rival]; this.rival = rival; this.pens = pens; this.so = null; this.pen = null; this.oneTwo = null; this.lastPass = null; this.jobs = new Map();
     this.tap = tap; this.kg = KG * (WEATHER[weather] || 1); this.practice = practice; this.setPieces = setPieces && !practice; this.set = null; this.curl = false; this.rush = false;
     this.P = [];
@@ -688,12 +688,16 @@ export class Match {
       if ((this.pt -= dt) <= 0) { this.owner = null; this.set ? this.placeSet() : this.foulPen ? this.startPen(this.fouled.team, false) : this.freeKick(this.fouled); }
       return;
     }
+    if (this.phase === 'half') {                       // the whistle has gone; then the second half starts with the other team
+      for (const p of this.P) { p.ax = p.az = 0; this.move(p, dt); } b.vx *= .94; b.vz *= .94; if (!this.owner) this.moveBall(b, dt, true);
+      if ((this.pt -= dt) <= 0) { this.half = 2; for (const p of this.P) { p.fit = Math.min(1, p.fit + .12); p.stam = 1; } this.kickoff(1); this.emit('second'); } return;
+    }
     if (this.phase === 'goal') {
       this.moveBall(b, dt, true);
       const w = this.scorer;
       for (const p of this.P) { if (p.team === w.team && p.role) p === w ? this.goTo(p, w.dir * (HL - 4), Math.sign(w.z || 1) * (HW - 1.5), true) : this.goTo(p, w.x, w.z, true, 1.4); else p.ax = p.az = 0; this.move(p, dt); }
       this.contacts(dt);
-      if ((this.pt -= dt) <= 0) { if (this.time >= this.length) this.finish(); else this.kickoff(this.conceder); }
+      if ((this.pt -= dt) <= 0) { if (this.time >= this.length) this.finish(); else if (this.due()) this.interval(); else this.kickoff(this.conceder); }
       return;
     }
     this.time += dt; this.swCd -= dt; if (this.oneTwo && this.time - this.oneTwo.t > 3) this.oneTwo = null;
@@ -721,7 +725,10 @@ export class Match {
       const w = this.lastP && this.lastP.team === t ? this.lastP : this.front(t);
       return this.goal(t, w);
     }
+    if (this.phase === 'play' && this.due() && !(this.shotLive && !this.owner)) return this.interval();
     if (this.phase === 'play' && this.time >= this.length && !(this.shotLive && !this.owner)) this.finish();
   }
+  due() { return this.half === 1 && this.time >= this.length / 2 && this.time < this.length; }
+  interval() { this.phase = 'half'; this.pt = 2; this.oneTwo = null; this.queue = null; this.pressP = this.pressS = -1; this.emit('half'); }
   finish() { if (this.practice) return; if (this.pens && this.score[0] === this.score[1]) return this.startShootout(); this.phase = 'over'; this.emit('end'); }
 }
