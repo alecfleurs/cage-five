@@ -13,7 +13,7 @@ export const done = c => c.rd >= ROUNDS;
 export const next = c => { const p = c.fx[c.rd].find(m => m.includes(0)), home = p[0] === 0; return { opp: home ? p[1] : p[0], home }; };
 export const strength = c => { const n = next(c), titles = c.hist.filter(h => h.div === 2 && h.pos === 1).length; return Math.max(0, Math.min(2.6, [0, .75, 1.35][c.level] + c.div * .5 + RIVALS[n.opp].str * .15 + (n.home ? -.05 : .05) + Math.min(.4, titles * .12))); };
 // rivals in higher divisions have better players
-export const rivalSkills = (c, opp) => RIVALS[opp].skills.map(p => p.map(v => Math.min(10, v + c.div + Math.min(1, c.hist.filter(h => h.div === 2).length))));
+export const rivalSkills = (c, opp) => (c.riv?.[opp]?.p.map(m => m.s) || RIVALS[opp].skills).map(p => p.map(v => Math.min(10, v + c.div + Math.min(1, c.hist.filter(h => h.div === 2).length))));
 export const ranking = c => c.tab.map((t, i) => ({ i, t })).sort((a, b) => b.t[6] - a.t[6] || (b.t[4] - b.t[5]) - (a.t[4] - a.t[5]) || b.t[4] - a.t[4] || a.i - b.i);
 const str = i => i ? RIVALS[i].str : 0, goals = (d, rnd) => { let n = 0; for (let i = 0; i < 6; i++) n += rnd() < .3 + d * .09; return n; };
 export const reward = (us, them) => (us > them ? 2 : us === them ? 1 : 0) + (us >= 4 ? 1 : 0) + (them === 0 ? 1 : 0);
