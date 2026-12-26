@@ -1,7 +1,7 @@
 {
-  "name": "Cage Five",
-  "short_name": "Cage Five",
-  "description": "5v5 arcade 3D football",
+  "name": "Kick Off",
+  "short_name": "Kick Off",
+  "description": "Arcade 3D football, 7v7 career and cups",
   "start_url": "./",
   "scope": "./",
   "id": "./",

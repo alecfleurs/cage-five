@@ -2,7 +2,7 @@
 import { Match } from '../src/sim.js';
 export const free = (m, c) => m.P.filter(p => p.team === c.team && p.role && p !== c && m.lane(c.x, c.z, p.x, p.z, c.team) > .15 && m.open(p.x, p.z, c.team) > 1.8);
 export const patient = () => { let to = null, h = 0; return (m, n) => { const c = m.ctrl, o = m.owner, i = { x: 0, z: 0, sprint: false, pass: false, shoot: false };
-  if (o === c) { const d = Math.hypot(23 - c.x, c.z); i.x = .8; i.z = -c.z * .03; if (d < 10) { h++; i.shoot = h % 40 < 22; return i; } h = 0;
+  if (o === c) { const d = Math.hypot((m.L ?? 23) - c.x, c.z); i.x = .8; i.z = -c.z * .03; if (d < 10) { h++; i.shoot = h % 40 < 22; return i; } h = 0;
     if (!to && c.own > .35) { const f = free(m, c).sort((a, b) => b.x - a.x); to = f[0] || null; if (to) { const l = Math.hypot(to.x - c.x, to.z - c.z); i.x = (to.x - c.x) / l; i.z = (to.z - c.z) / l; i.pass = true; } } else if (to && to !== c) { const l = Math.hypot(to.x - c.x, to.z - c.z); i.x = (to.x - c.x) / l; i.z = (to.z - c.z) / l; to = null; } }
   else { to = null; const dx = m.b.x - c.x - .6, dz = m.b.z - c.z, d = Math.hypot(dx, dz) || 1; i.x = dx / d; i.z = dz / d; i.sprint = d > 3; if (o && o.team === 1 && d < 1.7) i.shoot = n % 50 < 4; } return i; }; };
 if (process.argv[1].endsWith('open.mjs')) for (const style of [1, 0, 2]) for (const level of style === 1 ? [0, 1, 2] : [1]) {

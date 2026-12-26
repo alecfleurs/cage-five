@@ -1,10 +1,10 @@
-// Transfers, reserves and youth. The five starters live in the team (names, skills, looks); age, talent and the rest live in the career.
+// Transfers, reserves and youth. The seven starters live in the team (names, skills, looks); age, talent and the rest live in the career.
 // A player: n name, s skills, age, tal talent 1-3, gk keeper, look appearance,
 // xp progress to the next skill point 0-99, g goals since he last improved, ap matches played, gl goals in your team.
 // fo skills he works on (at most two), mi minutes in full matches x 100, s0 skills when he joined, lg progress from the last matches,
 // hs every change of a skill: season d, match r, skill k, new value v, why w (0 matches, 1 training points, 2 age).
-import { pick } from './objectives.js';
-export const BENCH = 3, LIST = 5, GROW = [8, 6, 4], YOUNG = 23, OLD = 32;
+import { pick } from './objectives.js'; import { SIDE } from './teams.js';
+export const BENCH = 5, LIST = 5, GROW = [8, 6, 4], YOUNG = 23, OLD = 32;
 const FIRST = ['Milan', 'Goran', 'Dusan', 'Petar', 'Ilija', 'Tomas', 'Jakub', 'Marek', 'Andrei', 'Radu', 'Emre', 'Kerem', 'Yusuf', 'Karim', 'Amine', 'Moussa', 'Kwame', 'Jamal', 'Andre', 'Rafa', 'Diego', 'Santi', 'Bruno', 'Caio', 'Enzo', 'Marco', 'Luca', 'Theo', 'Hugo', 'Oscar', 'Elias', 'Anton', 'Mika', 'Aleksi', 'Noah', 'Ben', 'Owen', 'Declan', 'Kenji', 'Haru', 'Minho', 'Ravi', 'Arjun', 'Samir', 'Omar', 'Zoran', 'Bojan', 'Vedran', 'Ivo', 'Matej'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, int = (rnd, n) => Math.floor(rnd() * n), SHAPE = { gk: [0, 1, -1.5, 2.6], back: [0, 0, -1.3, 2], wing: [1.8, .8, -.3, -1.4], striker: [.6, -.3, 2.2, -1.8] };
 export const kind = p => { if (p.gk) return 'Keeper'; const [a, b, c, d] = p.s; return d >= Math.max(a, b, c) ? 'Back' : c >= Math.max(a, b) ? 'Striker' : 'Wing'; };
@@ -16,7 +16,7 @@ export function person(rnd, taken, { base = 5, youth = false, gk } = {}) {
 }
 const everyone = (c, team) => [...team.names, ...c.bench.map(p => p.n), ...(c.market || []).map(p => p.n), ...(c.youth ? [c.youth.n] : [])];
 export function refresh(c, team, rnd = Math.random) { c.market = []; for (let i = 0; i < LIST; i++) c.market.push(person(rnd, everyone(c, team), { base: 5.1 + c.div * .9 + Math.min(.8, c.season * .1) + i * .22, gk: i === 0 ? true : i > 2 ? false : undefined })); }
-const META = [[26, true], [24, false], [21, false], [22, false], [25, false]].map(([age, gk]) => ({ age, tal: 2, gk, xp: 0, g: 0, ap: 0, gl: 0 }));
+export const META = [[26, true], [24, false], [21, false], [22, false], [25, false], [23, false], [27, false]].map(([age, gk]) => ({ age, tal: 2, gk, xp: 0, g: 0, ap: 0, gl: 0 }));
 const metaOf = ({ n, s, look, ...m }) => m;
 const whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // fills in, and checks, what a player from an older version does not have
@@ -29,15 +29,17 @@ export const note = (c, p, k, v, w) => { p.hs.push({ d: c.season, r: c.rd, k, v,
 export const focus = (p, k) => { p.fo = p.fo.includes(k) ? p.fo.filter(q => q !== k) : [...p.fo, k].slice(-2); };
 // gives a player another name. Goals are counted by name, so the caller moves those lists: see from and to
 export function rename(c, team, i, text) {
-  const to = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 12), from = i < 5 ? team.names[i] : c?.bench[i - 5]?.n; if (!from || !to || to === from) return null;
+  const to = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 12), from = i < SIDE ? team.names[i] : c?.bench[i - SIDE]?.n; if (!from || !to || to === from) return null;
   const same = (c ? everyone(c, team) : team.names).find(n => n !== from && n.toLowerCase() === to.toLowerCase()); if (same) return { error: `There is already a player called ${same}.` };
-  if (i < 5) team.names[i] = to; else c.bench[i - 5].n = to; return { from, to };
+  if (i < SIDE) team.names[i] = to; else c.bench[i - SIDE].n = to; return { from, to };
 }
 export const retally = (list, from, to) => { if (list && Object.hasOwn(list, from)) { const n = list[from]; delete list[from]; list[to] = (Object.hasOwn(list, to) ? list[to] : 0) + n; } };
 // saves from 1.0 counted starts instead of progress
 export const modern = p => { if (!p || typeof p !== 'object' || p.xp !== undefined || !Number.isInteger(p.st)) return p; const { st, ...q } = p; return { ...q, xp: Math.min(99, Math.round(st * 100 / (GROW[p.tal - 1] || 8))), g: 0, ap: 0, gl: 0 }; };
 // gives a career from before transfers everything it needs
-export function upgrade(c, team, rnd = Math.random) { c.coins ??= 6 + c.div * 8; c.meta ??= META.map(m => ({ ...m })); c.bench ??= []; c.meta = c.meta.map((m, i) => complete(m, team.skills[i])); c.bench = c.bench.map(p => complete(p)); if (c.youth === undefined) c.youth = person(rnd, [...team.names], { youth: true, gk: false }); if (!c.market) refresh(c, team, rnd); c.obj ??= pick(c, rnd); return c; }
+export function upgrade(c, team, rnd = Math.random) {
+  for (const i of [5, 6]) { const others = [...team.names.filter((_, k) => k !== i), ...['bench', 'market'].flatMap(k => (c[k] || []).map(p => p.n)), c.youth?.n]; if (others.includes(team.names[i])) team.names[i] = ['Lazar', 'Uros', 'Nemanja', 'Mihajlo', 'Relja', 'Danilo'].find(n => !others.includes(n)) || team.names[i]; }
+  c.coins ??= 6 + c.div * 8; c.meta ??= META.map(m => ({ ...m })); c.bench ??= []; c.meta = c.meta.map((m, i) => complete(m, team.skills[i])); c.bench = c.bench.map(p => complete(p)); if (c.youth === undefined) c.youth = person(rnd, [...team.names], { youth: true, gk: false }); if (!c.market) refresh(c, team, rnd); c.obj ??= pick(c, rnd); return c; }
 export const starter = (c, team, i) => ({ n: team.names[i], s: team.skills[i], look: team.looks[i], ...c.meta[i] });
 export function swap(c, team, i, b) { const out = starter(c, team, i), p = c.bench[b]; if (!p) return false; team.names[i] = p.n; team.skills[i] = p.s; team.looks[i] = p.look; c.meta[i] = metaOf(p); c.bench[b] = out; return true; }
 export function move(c, team, i, j) { for (const a of [team.names, team.skills, team.looks, c.meta]) [a[i], a[j]] = [a[j], a[i]]; }
@@ -50,10 +52,10 @@ export const matchSkills = (c, team) => team.skills.map((s, i) => i === 0 && c &
 // progress from one match, in percent of a skill point: minutes count for everyone, goals speed it up, a clean sheet helps keeper and back
 export const pace = p => p.age < YOUNG ? 100 / GROW[p.tal - 1] : p.age < 29 ? 6 : p.age < OLD ? 4 : 2;
 export const gain = (p, share, goals, clean = false) => share <= 0 ? 0 : Math.max(1, Math.round(pace(p) * (Math.min(1, share) + Math.min(4, goals) * .25 + (clean ? .25 : 0))));
-// crew: who played. i 0-4 starter or 5-7 reserve, share of the match, goals, slot he played in
+// crew: who played. i below SIDE starter, else reserve, share of the match, goals, slot he played in
 export function progress(c, team, crew, clean, rnd = Math.random) {
-  const better = []; for (const w of crew) { const p = w.i < 5 ? c.meta[w.i] : c.bench[w.i - 5], s = w.i < 5 ? team.skills[w.i] : p?.s; if (!p || w.share <= 0) continue; w.gain = gain(p, w.share, w.goals, clean && (w.slot ?? w.i) < 2 && w.share > .5); p.ap++; p.mi += Math.round(Math.min(1, w.share) * 100); p.lg = [...p.lg, w.gain].slice(-6); p.gl += w.goals; p.g += w.goals; p.xp += w.gain;
-    if (p.xp >= 100) { const b = improve({ n: w.i < 5 ? team.names[w.i] : p.n, s, gk: p.gk, g: p.g, fo: p.fo }, rnd); p.xp = b ? p.xp - 100 : 99; if (b) { p.g = 0; better.push(b); note(c, p, b.k, b.v, 0); } } } return better;
+  const better = []; for (const w of crew) { const p = w.i < SIDE ? c.meta[w.i] : c.bench[w.i - SIDE], s = w.i < SIDE ? team.skills[w.i] : p?.s; if (!p || w.share <= 0) continue; w.gain = gain(p, w.share, w.goals, clean && (w.back ?? (w.slot ?? w.i) < 2) && w.share > .5); p.ap++; p.mi += Math.round(Math.min(1, w.share) * 100); p.lg = [...p.lg, w.gain].slice(-6); p.gl += w.goals; p.g += w.goals; p.xp += w.gain;
+    if (p.xp >= 100) { const b = improve({ n: w.i < SIDE ? team.names[w.i] : p.n, s, gk: p.gk, g: p.g, fo: p.fo }, rnd); p.xp = b ? p.xp - 100 : 99; if (b) { p.g = 0; better.push(b); note(c, p, b.k, b.v, 0); } } } return better;
 }
 // the skills he works on come first; without a choice the weaker ones do, and scorers tend to get better at shooting
 export const aims = p => { const can = [0, 1, 2, 3].filter(k => p.s[k] < 10 && !(p.gk && k === 2)), f = can.filter(k => p.fo?.includes(k)); return f.length ? f : can; };

@@ -67,8 +67,8 @@ export class Body {
     else { this.skin = SKIN[l % 5]; this.hair = HAIR[l % 5 === 2 || l % 5 === 3 ? [0, 2, 2, 0, 2][d(5, 5)] : d(5, 5)]; this.cut = CUT[d(25, 5)]; this.beard = d(125, 3) === 0 ? 1 : 0; }
     if (this.mesh) this.mesh.geometry = geometry(this.cut);
   }
-  paint({ shirt, shorts, gk }, num) {
-    const g = this.cv.getContext('2d'), keep = this.i % 5 === 0, top = keep ? gk : shirt, trim = keep ? '#1b1b22' : shorts === shirt ? (light(shirt) ? '#1b1b22' : '#ffffff') : shorts, box = (r, c) => { g.fillStyle = c; g.fillRect(REG[r][0] - 4, REG[r][1] - 2, REG[r][2] + 8, REG[r][3] + 4); }; g.fillStyle = shorts; g.fillRect(0, 0, TX, TX);
+  paint({ shirt, shorts, gk }, num, keep) {
+    const g = this.cv.getContext('2d'), top = keep ? gk : shirt, trim = keep ? '#1b1b22' : shorts === shirt ? (light(shirt) ? '#1b1b22' : '#ffffff') : shorts, box = (r, c) => { g.fillStyle = c; g.fillRect(REG[r][0] - 4, REG[r][1] - 2, REG[r][2] + 8, REG[r][3] + 4); }; g.fillStyle = shorts; g.fillRect(0, 0, TX, TX);
     box('shirt', top); const S = REG.shirt; let q = g.createLinearGradient(0, 0, 0, S[3]); q.addColorStop(0, 'rgba(255,255,255,.1)'); q.addColorStop(.5, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.16)'); g.fillStyle = q; g.fillRect(...S);
     for (const x of [0, 256, 512]) { q = g.createLinearGradient(x - 34, 0, x + 34, 0); q.addColorStop(0, trim + '00'); q.addColorStop(.42, trim + '00'); q.addColorStop(.43, trim); q.addColorStop(.57, trim); q.addColorStop(.58, trim + '00'); g.fillStyle = q; g.fillRect(x - 34, 60, 68, S[3] - 60); }      // side panels
     let sd = this.i * 97 + 13; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 40; i++) { const side = [0, 256, 512][i % 3], x = side + (rnd() - .5) * 130, y = 80 + rnd() * 110, d = rnd() < .5; g.strokeStyle = d ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.035)'; g.lineWidth = 5 + rnd() * 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 14, y + (rnd() - .5) * 26, x + 20 + rnd() * 24, y + (rnd() - .5) * 34); g.stroke(); }      // folds

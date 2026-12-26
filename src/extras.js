@@ -33,5 +33,5 @@ export function makeCrowd(ac, out, noise) {
 export function recorder(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const type = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported?.(t)); if (!type || !c.captureStream) return null;
   const g = c.getContext('2d'); g.fillRect(0, 0, w, h); const m = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 7e6 }), parts = []; m.ondataavailable = e => e.data.size && parts.push(e.data); m.start(500);
-  return { c, g, stop: () => new Promise(ok => { m.onstop = () => { const t = type.split(';')[0]; ok(new File(parts, 'cage-five-goal.' + (t.includes('mp4') ? 'mp4' : 'webm'), { type: t })); }; m.stop(); }) };
+  return { c, g, stop: () => new Promise(ok => { m.onstop = () => { const t = type.split(';')[0]; ok(new File(parts, 'kick-off-goal.' + (t.includes('mp4') ? 'mp4' : 'webm'), { type: t })); }; m.stop(); }) };
 }

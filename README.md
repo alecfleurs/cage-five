@@ -1,6 +1,6 @@
-# Cage Five
+# Kick Off
 
-5v5 arcade 3D football for Android phones. Play it at https://alecfleurs.github.io/cage-five/ and use Install to add it to the home screen.
+Arcade 3D football for Android phones: 7v7 career and cups, 5v5 friendlies. Called Cage Five until version 1.2; the address keeps the old name so that installed games and saves carry on. Play it at https://alecfleurs.github.io/cage-five/ and use Install to add it to the home screen.
 
 Walled court, one thumb stick, three buttons, three difficulty levels. All teams are invented. No ads, no tracking, works offline.
 
@@ -29,3 +29,5 @@ Version 1.0.0: transfers, reserves, youth players, ageing and growth (`src/marke
 Version 1.1.0: substitutions and tiredness, progress for every player from minutes and goals, season objectives (`src/objectives.js`), trophy room and ceremony (`src/trophies.js`). `tools/glory.mjs` and `tools/paths.mjs` walk through them.
 
 Version 1.2.0: formations and instructions (`src/tactics.js`), teammates that mark, run back and break forward, a page for every player with name, place, training focus and progress. `tools/shape.mjs` measures positioning, `tools/plans.mjs` compares formations, `tools/squad.mjs` walks through the screens.
+
+Version 2.0.0: seven a side for career and cups on a 56 x 34 m pitch, five a side for friendlies, practice and shootouts (option `size` of `Match`), squads of seven plus five reserves, new name. Shots from far out no longer go in: see `FAR` in `src/sim.js` and `tools/range.mjs`. `tools/seven.mjs` walks through it.
