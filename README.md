@@ -37,3 +37,5 @@ Version 2.1.0: one Line-up screen for squad, substitutions and tactics (`lineup`
 Version 2.2.0: two halves with a break (`interval` in `src/sim.js`), 2 minutes each by default.
 
 Version 2.3.0: teams change ends at half-time (`turnOf` in `src/game.js` turns the picture and the controls), better pay, cheaper signings and higher resale values.
+
+Version 2.4.0: logo and icons (`tools/icons.mjs`), opening (`src/splash.js`), new first screen, settings in four groups, match overview in the pause. `tools/front.mjs` walks through them.
