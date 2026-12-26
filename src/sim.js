@@ -716,7 +716,7 @@ export class Match {
     if (this.phase === 'over') { for (const p of this.P) { p.ax = p.az = 0; this.move(p, dt); } return; }
     if (this.phase === 'kickoff') {
       for (const p of this.P) { p.px = p.x; p.pz = p.z; }
-      if ((this.pt -= dt) <= 0) { this.phase = 'play'; this.emit('whistle'); } this.btn.pass = !!inp.pass; this.btn.shoot = !!inp.shoot; this.btn.through = !!inp.through; this.btn.cross = !!inp.cross; return;
+      if ((this.pt -= dt) <= 0) { this.phase = 'play'; this.emit('whistle', { kick: true }); } this.btn.pass = !!inp.pass; this.btn.shoot = !!inp.shoot; this.btn.through = !!inp.through; this.btn.cross = !!inp.cross; return;
     }
     if (this.phase === 'pen') return this.penStep(dt, inp);
     if (this.phase === 'set') return this.setStep(dt, inp);
